@@ -44,6 +44,7 @@ fs.writeFileSync(index, html);
 
 const csp = [
   "default-src 'self'",
+  "media-src 'self' blob:", // the Site Walk plays clips from in-memory copies (film.js)
   "script-src 'self' https://challenges.cloudflare.com https://static.cloudflareinsights.com",
   "style-src 'self' https://fonts.googleapis.com",
   'font-src https://fonts.gstatic.com',

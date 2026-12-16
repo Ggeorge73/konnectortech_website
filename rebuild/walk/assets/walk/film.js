@@ -122,19 +122,27 @@
     });
     const ready = () => { if (!mine()) return; if (!r.ready && v.readyState >= 2) { r.ready = true; r.el.classList.add('live'); } if (r.ready) ext(r); };
     v.addEventListener('loadeddata', ready); v.addEventListener('seeked', ready);
-    v.src = file(r.i, '.mp4');
     r.el.appendChild(v);
-    v.load();
+    // play from an in-memory copy: a blob is seekable in every browser whatever the host does with byte ranges
+    // (Cloudflare Pages answers ranges with the whole file, which leaves a plain src unseekable, so scroll could not
+    // move the clip); the clip preloads in full either way, so this costs no extra data
+    v.dataset.src = file(r.i, '.mp4'); // which cut this is (src itself is a blob address)
+    fetch(v.dataset.src).then(res => { if (!res.ok) throw new Error(res.status); return res.blob(); }).then(b => {
+      if (!mine()) return;
+      r.blob = URL.createObjectURL(b.type === 'video/mp4' ? b : new Blob([b], { type: 'video/mp4' }));
+      v.src = r.blob; v.load();
+    }).catch(() => { if (mine() && !r.blob) { v.src = v.dataset.src; v.load(); } }); // fetch blocked (file:// or a strict host): play directly; a real failure still ends in the error listener
   }
+  function unblob(r) { if (r.blob) { URL.revokeObjectURL(r.blob); r.blob = null; } }
   function drop(r) { // free decoders far from view
     if (!r.vid) return;
-    r.vid.pause(); r.vid.removeAttribute('src'); r.vid.load(); r.vid.remove(); r.vid = null; r.ready = false; r.primed = false; r.shown = -1; r.el.classList.remove('live');
+    r.vid.pause(); r.vid.removeAttribute('src'); r.vid.load(); r.vid.remove(); r.vid = null; unblob(r); r.ready = false; r.primed = false; r.shown = -1; r.el.classList.remove('live');
     if (kind === 'p' && TALL) place(r);
     rest(r);
   }
   function fail(r) {
     r.ok = false; r.el.classList.add('fail');
-    if (r.vid) { r.vid.removeAttribute('src'); r.vid.remove(); r.vid = null; }
+    if (r.vid) { r.vid.removeAttribute('src'); r.vid.remove(); r.vid = null; } unblob(r);
     paint();
   }
 
@@ -216,7 +224,7 @@
   const short = () => root.classList.toggle('film-short', mq.matches);
   short(); mq.addEventListener ? mq.addEventListener('change', () => { short(); paint(); }) : mq.addListener(short);
   window.__film = {
-    state: () => reels.map(r => ({ s: IDS[r.i], img: !!r.img, vid: !!r.vid, src: r.vid ? r.vid.currentSrc || r.vid.src : '', ok: r.ok, live: r.ready, on: r.el.classList.contains('on'),
+    state: () => reels.map(r => ({ s: IDS[r.i], img: !!r.img, vid: !!r.vid, src: r.vid ? r.vid.dataset.src || r.vid.currentSrc || r.vid.src : '', ok: r.ok, live: r.ready, on: r.el.classList.contains('on'),
       p: +r.p.toFixed(3), ty: r.ty, ty0: r.ty0, ty1: r.ty1, fit: r.fit, ct: r.ct, hb: r.hb, t: r.vid ? +r.vid.currentTime.toFixed(3) : null, dur: r.vid ? r.vid.duration : null, paused: r.vid ? r.vid.paused : null })),
     cur: () => IDS[cur], progress: i => progress(i), get kind() { return kind; }, get small() { return kind !== 'd'; }, stillsOnly };
   measure(); sections(); kick();
