@@ -50,8 +50,8 @@ export const site = {
   // Path or URL of the capability statement PDF (e.g. '/konnector-capability-statement.pdf' placed in /public).
   capabilityStatementUrl: (process.env.NEXT_PUBLIC_CAPABILITY_STATEMENT_URL || null) as string | null,
   // Reply promise shown under the form and in the confirmation email. Confirmed by the owner on 14 Nov 2026.
-  replyPromise: 'We reply within one business day.',
-  replyPromiseShort: 'one business day',
+  replyPromise: 'We reply within 48 hours.',
+  replyPromiseShort: '48 hours',
 } as const;
 
 export const heroHeadline = process.env.NEXT_PUBLIC_HERO === 'B' ? site.hero.B : site.hero.A;

@@ -29,7 +29,7 @@ test.describe('enquiry form', () => {
     const sent = page.getByTestId('form-sent');
     await expect(sent).toContainText('Your enquiry is with us');
     await expect(sent).toContainText('ada@example.org');
-    await expect(sent).toContainText('one business day');
+    await expect(sent).toContainText('48 hours');
     // Capability statement is switched off for launch; "Book a 30-minute call" opens the form (owner decisions, 14 Nov 2026)
     await expect(sent.getByRole('link', { name: /capability statement/ })).toHaveCount(0);
     await expect(sent.getByRole('link', { name: 'Book a 30-minute call' })).toHaveAttribute('href', '/contact/?ask=call');
