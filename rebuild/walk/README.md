@@ -14,7 +14,8 @@ the bot-check key (see `../README.md`, "Site Walk"). It is not built from `src/`
 | Contact form | posts to `/api/contact` (`../functions/api/contact.js`): reply within 48 hours, visitor confirmation email |
 
 All scripts and styles are files on the site itself, so the Content-Security-Policy allows no inline code. Media is
-served from the site (no file is over 25 MiB, the Cloudflare Pages limit) and cached for a week.
+served from the site (no file is over 25 MiB, the Cloudflare Pages limit) and cached for a week. The production build
+tags each clip and poster address with a fingerprint of the file (`?v=`), so a replaced clip reaches everyone at once.
 
 Reduced motion or data saver show stills only. `?tall=0` uses the older portrait crops; `?walk3d` shows the five
 stages on the live 3D scene instead of film; `?nofilm` turns the film layer off.

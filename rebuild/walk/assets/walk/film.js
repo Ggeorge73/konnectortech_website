@@ -78,7 +78,10 @@
       if (rest > 0) { g.save(); g.translate(0, axis + rest); g.scale(1, -1); g.drawImage(src, 0, sh * (1 - m / vH), sw, sh * m / vH, 0, 0, cw, rest); g.restore(); }
     } catch (e) { /* a frame that is not ready yet: the next seek draws it */ }
   }
-  const file = (i, ext) => base + String(i + 1).padStart(2, '0') + '-' + IDS[i] + sfx(i) + ext;
+  // each clip and poster carries a short fingerprint of its contents (?v=, written by the production build), so a
+  // replaced file gets a new address and every browser and Cloudflare edge fetches it at once
+  const V = (() => { try { return JSON.parse(film.dataset.v || '{}'); } catch (e) { return {}; } })();
+  const file = (i, ext) => { const n = String(i + 1).padStart(2, '0') + '-' + IDS[i] + sfx(i) + ext; return base + n + (V[n] ? '?v=' + V[n] : ''); };
   const tag = () => { root.classList.toggle('film-p', kind === 'p'); root.classList.toggle('film-tall', kind === 'p' && TALL); };
   tag();
   const secs = IDS.map(id => document.getElementById(id));
