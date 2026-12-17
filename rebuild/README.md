@@ -7,6 +7,17 @@ When the design is approved, this build replaces the old site (see "Going live")
 Think of it as a show home built next to the house people still live in: you can walk through it, but nobody
 moves until you say so.
 
+## Site Walk (this branch: what Cloudflare Pages now publishes)
+
+`npm run build:production` (the command Pages runs for every deployment) now publishes the **Site Walk** from `walk/`:
+a finished static site, the scroll-driven construction-site tour with a film clip per section (`walk/README.md`).
+It uses the same form route (`functions/api/contact.js`), KV binding and email settings as before.
+
+- **Bot check:** the production build places `NEXT_PUBLIC_TURNSTILE_SITE_KEY` in the page, and fails without it (the
+  form route refuses live enquiries without a token once `TURNSTILE_SECRET_KEY` is set). Branch previews build without it.
+- **Back to the story site:** set `KT_SITE=story` in the Pages build variables and redeploy. The story site below is
+  unchanged, and CI still checks it on every pull request.
+
 ## What is here
 
 | Part | Where | Notes |
@@ -115,7 +126,7 @@ Not needed for launch (switched off, see above), wanted later:
 Settled:
 
 - **Frontier technology cards** (`content/frontier.json`): Koniku, QVITI and RSQ HOLO. Konnector is shown as the integrator, not the inventor. Wording checked and cleared by Gbenga on 12 Nov 2026. Text names only: no logos and no "partner" wording.
-- **Reply promise:** "one business day", confirmed by the owner on 14 Nov 2026 (`src/lib/site.ts`, `functions/api/contact.js`).
+- **Reply promise:** "48 hours" (the owner's promise since Dec 2026; it was "one business day" from 14 Nov 2026). It lives in `src/lib/site.ts`, `functions/api/contact.js` and the Site Walk form (`walk/index.html`).
 - **Privacy notice:** draft approved on 14 Nov 2026, with a line naming Cloudflare Turnstile (invisible mode) and linking its Privacy Addendum.
 - **Contact form email:** `NOTIFY_TO` and `NOTIFY_FROM` are george@konnectortech.com; Resend sends from the konnectortech.com domain.
 

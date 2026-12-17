@@ -42,7 +42,7 @@ test('stores the lead, notifies Konnector and confirms to the visitor', async (t
   assert.deepEqual(mails[0].to, ['team@example.com']);
   assert.equal(mails[0].reply_to, 'ada@example.org');
   assert.deepEqual(mails[1].to, ['ada@example.org']);
-  assert.match(mails[1].text, /one business day/);
+  assert.match(mails[1].text, /within 48 hours/);
 });
 test('spam trap: stored as suspect, never emailed', async (t) => {
   const calls = stubFetch(t, ok);
