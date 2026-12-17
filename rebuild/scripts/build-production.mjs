@@ -6,6 +6,7 @@
 // clips). Set KT_SITE=story in the Pages build variables to build the previous story site (the Next.js app in src/)
 // instead; that path is unchanged: preview helpers kept on branches, launch gate on main.
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -40,6 +41,14 @@ if (siteKey) {
   if (!html.includes('name="kt-turnstile"')) { console.error('Could not place the bot-check key in walk/index.html.'); process.exit(1); }
 }
 if (!live) html = html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<meta name="robots" content="noindex, nofollow">');
+// Version tags for the film clips and posters: film.js adds ?v=<fingerprint> to each media address, so a replaced
+// clip gets a new address and reaches every browser and Cloudflare edge at once (media is cached for a week).
+const mediaDir = path.join(out, 'assets/walk/media');
+const mediaV = Object.fromEntries(fs.readdirSync(mediaDir).filter((f) => /\.(mp4|jpg)$/.test(f)).sort()
+  .map((f) => [f, createHash('md5').update(fs.readFileSync(path.join(mediaDir, f))).digest('hex').slice(0, 10)]));
+const filmTag = '<div id="film" aria-hidden="true" data-src="/assets/walk/media/">';
+if (!html.includes(filmTag)) { console.error('Could not place the media version tags in walk/index.html.'); process.exit(1); }
+html = html.replace(filmTag, filmTag.replace('>', ` data-v='${JSON.stringify(mediaV)}'>`));
 fs.writeFileSync(index, html);
 
 const csp = [
