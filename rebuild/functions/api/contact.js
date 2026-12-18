@@ -46,17 +46,30 @@ async function rateLimited(kv, ip) {
   return false;
 }
 
+// Turnstile reasons that mean the check itself is broken on our side (a missing, mistyped or wrong secret key), not that
+// the visitor is a bot. Real visitors are never turned away for these: the enquiry goes through and the owner is told.
+const OUR_SIDE = ['missing-input-secret', 'invalid-input-secret', 'bad-request', 'internal-error'];
+
+/** Returns { ok, codes } with Turnstile's own error codes, so a refusal can be traced (the codes hold no secrets). */
 async function botCheck(env, token, ip) {
-  if (!env.TURNSTILE_SECRET_KEY) return true; // not configured (preview): the spam trap and rate limit still apply
-  if (!token) return false;
+  const secret = (env.TURNSTILE_SECRET_KEY || '').trim(); // a pasted key can carry a space or line break
+  if (!secret) return { ok: true, codes: [] }; // not configured (preview): the spam trap and rate limit still apply
+  if (!token) return { ok: false, codes: ['missing-input-response'] };
   try {
-    const body = new URLSearchParams({ secret: env.TURNSTILE_SECRET_KEY, response: token });
+    const body = new URLSearchParams({ secret, response: token });
     if (ip) body.set('remoteip', ip);
     const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body });
-    return Boolean((await r.json()).success);
+    const out = await r.json();
+    if (out.success) return { ok: true, codes: [] };
+    const codes = (Array.isArray(out['error-codes']) ? out['error-codes'] : []).map((c) => clean(String(c), 60));
+    if (codes.some((c) => OUR_SIDE.includes(c))) {
+      console.error(`[contact] bot check misconfigured (${codes.join(', ')}): check TURNSTILE_SECRET_KEY; enquiry accepted`);
+      return { ok: true, codes, misconfigured: true };
+    }
+    return { ok: false, codes };
   } catch (err) {
     console.error('[contact] bot check failed to run', err);
-    return true; // never lose a real enquiry because the check itself is down
+    return { ok: true, codes: [] }; // never lose a real enquiry because the check itself is down
   }
 }
 
@@ -112,7 +125,19 @@ export async function onRequestPost({ request, env, waitUntil }) {
   const lead = { ...checked.value, receivedAt: new Date().toISOString(), page: clean(data.page, 200) };
 
   const suspect = Boolean(clean(data.kt_hp, 200)); // spam trap: real visitors never see this field
-  if (!suspect && !(await botCheck(env, clean(data.turnstileToken, 4096), ip))) return json({ error: 'Could not verify the request' }, 403);
+  const check = suspect ? { ok: true, codes: [] } : await botCheck(env, clean(data.turnstileToken, 4096), ip);
+  if (!check.ok) {
+    // kept for 30 days for review, never emailed, so a real visitor who was refused can still be found
+    console.warn(`[contact] bot check refused (${check.codes.join(', ') || 'no reason given'}): ${lead.email}`);
+    if (kv) {
+      try {
+        await kv.put(`unverified:${lead.receivedAt}:${crypto.randomUUID()}`, JSON.stringify({ ...lead, codes: check.codes }), { expirationTtl: 30 * 86400 });
+      } catch (err) {
+        console.error('[contact] KV save failed', err);
+      }
+    }
+    return json({ error: 'Could not verify the request', reason: check.codes }, 403);
+  }
 
   console.log(`[contact]${suspect ? ' [suspect]' : ''} ${lead.name} <${lead.email}> · ${lead.organization} · ${lead.sector}`);
 
@@ -127,7 +152,8 @@ export async function onRequestPost({ request, env, waitUntil }) {
   }
   if (suspect) return json({ ok: true }); // likely a bot: stored for review (if KV is bound), not emailed
 
-  const text = [`Name: ${lead.name}`, `Email: ${lead.email}`, `Organization: ${lead.organization}`, `Sector: ${lead.sector}`, `Needs to land: ${lead.deadline || '—'}`, `Received: ${lead.receivedAt}`, `Page: ${lead.page || '—'}`, '', lead.message].join('\n');
+  const text = [`Name: ${lead.name}`, `Email: ${lead.email}`, `Organization: ${lead.organization}`, `Sector: ${lead.sector}`, `Needs to land: ${lead.deadline || '—'}`, `Received: ${lead.receivedAt}`, `Page: ${lead.page || '—'}`, '', lead.message,
+    ...(check.misconfigured ? ['', `Note: the website's bot check is not set up correctly (${check.codes.join(', ')}). Check TURNSTILE_SECRET_KEY in Cloudflare Pages.`] : [])].join('\n');
   let notified = 'not_configured';
   if (env.NOTIFY_TO) {
     notified = await email(env, { to: env.NOTIFY_TO.split(',').map((s) => s.trim()).filter(Boolean), reply_to: lead.email, subject: `New enquiry: ${lead.organization} (${lead.sector})`, text });

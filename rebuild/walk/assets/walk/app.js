@@ -27,6 +27,16 @@
     document.head.appendChild(sc);
   };
   dlg.addEventListener('focusin', botCheck);
+  // the widget may still be working (or renewing an expired token) when the visitor presses Send: wait up to 10 s for it
+  const token = async () => {
+    if (!LIVE || !TS_KEY) return '';
+    botCheck();
+    for (let i = 0; i < 40 && !tsToken; i++) {
+      await new Promise(r => setTimeout(r, 250));
+      if (!tsToken && tsWidget !== null) { try { tsToken = window.turnstile.getResponse(tsWidget) || ''; } catch (e) { /* not ready */ } }
+    }
+    return tsToken;
+  };
   const msg = document.getElementById('pMsg'), btn = form.querySelector('button[type=submit]'), BTN = btn.textContent;
   const showDone = (v, live) => {
     document.getElementById('doneT').textContent = 'Thanks, ' + v.name.trim().split(/\s+/)[0] + '.';
@@ -52,7 +62,7 @@
     btn.disabled = true; btn.textContent = 'Sending…';
     try {
       const r = await fetch('/api/contact', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: v.name.trim(), email: v.email.trim(), organization: v.organization.trim(), sector: v.sector, message: need, deadline: v.when.trim(), page: location.pathname, kt_hp: v.kt_hp || '', turnstileToken: tsToken }) });
+        body: JSON.stringify({ name: v.name.trim(), email: v.email.trim(), organization: v.organization.trim(), sector: v.sector, message: need, deadline: v.when.trim(), page: location.pathname, kt_hp: v.kt_hp || '', turnstileToken: await token() }) });
       if (r.status === 429) { msg.textContent = 'You have sent several requests in a short time. Please try again in a few minutes, or email george@konnectortech.com.'; return; }
       if (r.status === 400) { // the server names the fields it could not accept
         const f = ((await r.json().catch(() => ({}))).fields) || {}, ids = { name: 'pName', email: 'pMail', organization: 'pOrg', message: 'pNeed' };
