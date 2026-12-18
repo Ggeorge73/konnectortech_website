@@ -62,6 +62,29 @@ test('bot check: rejects a missing or failed token when the secret is set', asyn
   assert.equal((await post(good, { ENQUIRIES: kv(), TURNSTILE_SECRET_KEY: 's' })).status, 403);
   assert.equal((await post({ ...good, turnstileToken: 'bad' }, { ENQUIRIES: kv(), TURNSTILE_SECRET_KEY: 's' })).status, 403);
 });
+test('bot check: a refused token says why and keeps the lead for review, unemailed', async (t) => {
+  const calls = stubFetch(t, (url) => (url.includes('siteverify') ? new Response(JSON.stringify({ success: false, 'error-codes': ['timeout-or-duplicate'] })) : ok()));
+  const store = kv();
+  const r = await post({ ...good, turnstileToken: 'old' }, { ENQUIRIES: store, TURNSTILE_SECRET_KEY: 's', RESEND_API_KEY: 'k', NOTIFY_TO: 'team@example.com' });
+  assert.equal(r.status, 403);
+  assert.deepEqual((await r.json()).reason, ['timeout-or-duplicate']);
+  assert.equal([...store.m.keys()].filter((k) => k.startsWith('unverified:')).length, 1);
+  assert.equal(calls.filter((c) => c.url.includes('resend.com')).length, 0);
+  assert.deepEqual((await (await post(good, { ENQUIRIES: kv(), TURNSTILE_SECRET_KEY: 's' })).json()).reason, ['missing-input-response']);
+});
+test('bot check: a wrong secret key on our side never turns a visitor away, and the owner is told', async (t) => {
+  const calls = stubFetch(t, (url) => (url.includes('siteverify') ? new Response(JSON.stringify({ success: false, 'error-codes': ['invalid-input-secret'] })) : ok()));
+  const r = await post({ ...good, turnstileToken: 'real' }, { ENQUIRIES: kv(), TURNSTILE_SECRET_KEY: 'wrong', RESEND_API_KEY: 'k', NOTIFY_TO: 'team@example.com' });
+  assert.equal(r.status, 200);
+  const mails = calls.filter((c) => c.url.includes('resend.com')).map((c) => JSON.parse(c.init.body));
+  assert.equal(mails.length, 2);
+  assert.match(mails[0].text, /bot check is not set up correctly \(invalid-input-secret\)/);
+});
+test('bot check: the secret key is sent without stray spaces or line breaks', async (t) => {
+  const calls = stubFetch(t, (url) => (url.includes('siteverify') ? ok() : ok()));
+  assert.equal((await post({ ...good, turnstileToken: 'tok' }, { ENQUIRIES: kv(), TURNSTILE_SECRET_KEY: '  0xSECRET\n' })).status, 200);
+  assert.equal(new URLSearchParams(calls.find((c) => c.url.includes('siteverify')).init.body.toString()).get('secret'), '0xSECRET');
+});
 test('rate limit: the sixth enquiry in the window gets 429', async () => {
   const env = { ENQUIRIES: kv() };
   for (let i = 0; i < 5; i++) assert.equal((await post(good, env, '198.51.100.7')).status, 200);
