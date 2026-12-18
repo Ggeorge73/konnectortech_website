@@ -379,3 +379,63 @@ button.sv:focus-visible{outline:2px solid var(--cy);outline-offset:3px;border-ra
 #contact{--h:130svh}
 .mt10{margin-top:10px}
 .mt14{margin-top:14px}
+
+/* ---------- desktop and large screens (landscape, 1200px wide and up): larger type, near-clear text blocks ----------
+   Phones, foldables and tablets never match this block, so their layout is unchanged. Sizes grow with the screen:
+   --u is 1px on a 1920x1080 screen (0.71px at 1366x768, 1.33px at 2560x1440), and each size is "base + n x --u". */
+@media (min-width:1200px) and (min-height:600px) and (min-aspect-ratio:9/10){
+  :root{--u:min(.0521vw,.0926vh)}
+  /* the text block becomes a soft mist with no hard edge: the tint sits behind the text and fades out past the padding */
+  html.film-on[data-scene=night]{--card:rgba(5,8,15,.48);--card2:rgba(5,8,15,.28)}
+  html.film-on .card{background:none;border-color:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;isolation:isolate;
+    text-shadow:0 0 1px rgba(2,4,9,1),0 0 4px rgba(2,4,9,.95),0 0 9px rgba(2,4,9,.9),0 0 18px rgba(2,4,9,.8),0 0 36px rgba(2,4,9,.6),0 0 64px rgba(2,4,9,.35)}
+  html.film-on .card::before{content:"";position:absolute;inset:-22px;z-index:-1;border-radius:inherit;pointer-events:none;
+    background:linear-gradient(105deg,var(--card),var(--card2));backdrop-filter:blur(4px) saturate(1.05);-webkit-backdrop-filter:blur(4px) saturate(1.05);
+    -webkit-mask:linear-gradient(90deg,transparent,#000 30px,#000 calc(100% - 30px),transparent),linear-gradient(transparent,#000 30px,#000 calc(100% - 30px),transparent);
+    -webkit-mask-composite:source-in;mask:linear-gradient(90deg,transparent,#000 30px,#000 calc(100% - 30px),transparent) intersect,linear-gradient(transparent,#000 30px,#000 calc(100% - 30px),transparent)}
+  html.film-on #top .card::before{content:none}
+  html.film-on .card :is(.note,.eyebrow,.idx em,.idx small,.idx b,.svc dt,.hint){font-weight:600;
+    text-shadow:0 0 1px #02040a,0 0 3px #02040a,0 0 6px rgba(2,4,9,.95),0 0 12px rgba(2,4,9,.9),0 0 24px rgba(2,4,9,.8),0 0 48px rgba(2,4,9,.5)}
+  html.film-on .card .btn,html.film-on .card .mail{text-shadow:none}
+  .card{top:clamp(84px,calc(20px + 7vh),150px);width:min(100%,max(33rem,calc(150px + 530 * var(--u))));padding:max(26px,calc(14px + 18 * var(--u)));border-radius:max(22px,calc(8px + 16 * var(--u)))}
+  .c .card{width:min(100%,max(46rem,calc(230px + 700 * var(--u))))}
+  #top .card{width:min(100%,max(44rem,calc(200px + 680 * var(--u))))}
+  #top .lede{max-width:25em}
+  /* type */
+  h1{font-size:calc(30px + 70 * var(--u))}
+  h2{font-size:calc(24px + 52 * var(--u))}
+  .eyebrow{font-size:calc(11px + 3.5 * var(--u));margin-bottom:calc(6px + 10 * var(--u))}
+  .card p{font-size:calc(11.5px + 9 * var(--u))}
+  .card p.lede{font-size:calc(12.5px + 10 * var(--u))}
+  .card p.eyebrow{font-size:calc(11px + 3.5 * var(--u))}
+  .note,.card p.note{font-size:calc(12.25px + 1.75 * var(--u))}
+  .hint{font-size:calc(12.25px + 1.75 * var(--u))}
+  .svc{gap:calc(6px + 6 * var(--u))}
+  .svc dt,.idx b{font-size:calc(10px + 4 * var(--u))}
+  .svc strong{font-size:calc(12.5px + 13 * var(--u))}
+  .svc span{font-size:calc(9.5px + 8 * var(--u))}
+  .idx{gap:calc(4px + 6 * var(--u))}
+  .idx li{grid-template-columns:calc(14px + 16 * var(--u)) 1fr auto}
+  .idx strong{font-size:calc(11px + 12.5 * var(--u))}
+  .idx small,.idx em{font-size:calc(9px + 3.5 * var(--u))}
+  .ticks li{font-size:calc(10px + 7.5 * var(--u));grid-template-columns:calc(12px + 12 * var(--u)) 1fr}
+  .mail{font-size:calc(16px + 42 * var(--u))}
+  .btn{height:min(60px,max(46px,calc(26px + 30 * var(--u))));padding:0 calc(8px + 16 * var(--u));font-size:calc(13.5px + 3.5 * var(--u))}
+  .row{gap:calc(6px + 6 * var(--u));margin-top:calc(10px + 14 * var(--u))}
+  /* header, delivery record, wayfinder */
+  .pill,nav.main{height:max(46px,calc(30px + 18 * var(--u)))}
+  nav.main a{height:max(36px,calc(22px + 16 * var(--u)));font-size:calc(11px + 2.5 * var(--u))}
+  .brand{font-size:max(19px,calc(11px + 11 * var(--u)))}
+  #record{width:min(calc(100% - 28px),max(980px,calc(380px + 700 * var(--u))))}
+  #record h3,#record li,#record .keeps span{font-size:max(11px,calc(7px + 5 * var(--u)))}
+  #record h3 b{font-size:max(17px,calc(9px + 10 * var(--u)))}
+  #record li strong{font-size:max(14px,calc(7px + 9 * var(--u)))}
+  #way .txt{font-size:max(11px,calc(7px + 5 * var(--u)))}
+  /* pop-up panels */
+  .kd{width:min(calc(100% - 24px),max(640px,calc(160px + 600 * var(--u))))}
+  .kd h2{font-size:calc(22px + 40 * var(--u))}
+  .kd .lede{font-size:calc(12.5px + 9 * var(--u))}
+  .fld label,.fld legend{font-size:calc(7.5px + 6 * var(--u))}
+  .fld input,.fld textarea{font-size:calc(11.5px + 7 * var(--u))}
+  .fld .help,.fld .err{font-size:calc(8.5px + 6 * var(--u))}
+}
