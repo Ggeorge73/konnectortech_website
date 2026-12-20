@@ -26,3 +26,7 @@ jobs:
       - run: npm run test:e2e
         env:
           PW_ALL_BROWSERS: '1' # also run the cross-browser spec in Firefox and WebKit (Safari's engine)
+      - run: npm run build:production
+        env:
+          CF_PAGES_BRANCH: qa
+      - run: npx playwright test -c playwright.walk.config.ts

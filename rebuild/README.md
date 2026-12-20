@@ -13,6 +13,17 @@ moves until you say so.
 a finished static site, the scroll-driven construction-site tour with a film clip per section (`walk/README.md`).
 It uses the same form route (`functions/api/contact.js`), KV binding and email settings as before.
 
+- **Verify the Site Walk** with `npm run test:unit`, then `npm run build:production` and
+  `npx playwright test -c playwright.walk.config.ts`. Set `CF_PAGES_BRANCH=qa` for a local preview without a bot key.
+  The browser suite routes submissions to the local test server. The tests below for the older story site use a separate build.
+- **Enquiries** on the apex and www domains go to george@konnectortech.com. Previews use `NOTIFY_TO`.
+  The service and the visitor's description are separate fields. Older prompts are parsed before the length check.
+- **Delivery monitoring** in Pages Functions logs: investigate `rate_limit_unavailable` by checking the
+  `ENQUIRIES` binding and KV health. Affected requests return 503 before delivery, with a 60-second retry.
+  For `owner_notification_failed` or `owner_notification_not_configured` with `saved=true`, locate the
+  `enquiry:` key by its logged UTC timestamp and check Resend before following up. Do not resubmit the form.
+  Check `lead push failed` against the CRM if the webhook is enabled.
+
 - **Bot check:** the production build places `NEXT_PUBLIC_TURNSTILE_SITE_KEY` in the page, and fails without it (the
   form route refuses live enquiries without a token once `TURNSTILE_SECRET_KEY` is set). Branch previews build without it.
 - **Back to the story site:** set `KT_SITE=story` in the Pages build variables and redeploy. The story site below is
