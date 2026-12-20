@@ -92,18 +92,41 @@ async function email(env, message) {
 
 async function pushLead(env, lead) {
   if (!env.LEAD_WEBHOOK_URL) return;
+  // Never forward visitor details without signing, or follow redirects to a login page.
+  const secret = env.LEAD_WEBHOOK_SECRET;
+  const fail = (reason) => console.error('[contact] crm_delivery_failed', reason, lead.receivedAt);
+  if (!secret?.trim()) return fail('missing_secret');
   try {
+    const target = new URL(env.LEAD_WEBHOOK_URL);
+    if (target.protocol !== 'https:' || target.username || target.password) return fail('invalid_destination');
     const body = JSON.stringify({ event: 'website.enquiry', stage: 'signal', source: 'inbound', lead });
-    const headers = { 'Content-Type': 'application/json' };
-    if (env.LEAD_WEBHOOK_SECRET) {
-      const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(env.LEAD_WEBHOOK_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-      const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(body));
-      headers['X-Konnector-Signature'] = 'sha256=' + [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(body));
+    const signature = 'sha256=' + [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    const headers = { 'Content-Type': 'application/json', 'X-Konnector-Signature': signature };
+    // Only retry the signed CRM delivery, never the contact form or its email side effects.
+    // Same receivedAt + email on every attempt, including when a previous response was lost.
+    const delays = [0, 400, 1600];
+    let reason;
+    for (const delay of delays) {
+      if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+      let response;
+      try {
+        response = await fetch(target.href, { method: 'POST', headers, body, redirect: 'manual', signal: AbortSignal.timeout(5000) });
+        if (response.ok) {
+          const result = await response.json();
+          if (result?.ok === true) return;
+          return fail('missing_acknowledgement');
+        }
+        if (response.status < 500 && response.status !== 408 && response.status !== 429) return fail(response.status);
+      } catch {
+        // Network timeout or interrupted response. The owner email and stored lead are independent.
+      }
+      reason = response?.ok ? 'invalid_response' : response?.status || 'unreachable';
     }
-    const r = await fetch(env.LEAD_WEBHOOK_URL, { method: 'POST', headers, body });
-    if (!r.ok) console.error('[contact] lead push failed', r.status);
-  } catch (err) {
-    console.error('[contact] lead push error', err); // the lead is already stored and emailed
+    fail(reason);
+  } catch {
+    fail('configuration_error');
   }
 }
 
