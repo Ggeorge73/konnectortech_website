@@ -107,7 +107,7 @@ variable to `1` in the build settings and redeploy:
 | `ENQUIRIES` | KV binding | Stores every enquiry and the rate-limit counters (same namespace the current site uses). |
 | `RESEND_API_KEY`, `NOTIFY_TO`, `NOTIFY_FROM` | server | Email to Konnector and the confirmation to the visitor. |
 | `TURNSTILE_SECRET_KEY` / `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | server / build | Invisible bot check. |
-| `LEAD_WEBHOOK_URL`, `LEAD_WEBHOOK_SECRET` | server | Optional signed push of each lead (stage "signal") for Konnector CRM. |
+| `LEAD_WEBHOOK_URL`, `LEAD_WEBHOOK_SECRET` | server | Set both to enable signed inbound Signal opportunities. Use the CRM HTTPS origin plus `/api/integrations/website-enquiry` and the same secret as the CRM. |
 | `NEXT_PUBLIC_BOOKING_URL` | build | Optional calendar link for "Book a 30-minute call". Not used at launch: the button opens the contact form, which asks for times. |
 | `NEXT_PUBLIC_CAPABILITY_STATEMENT_URL` | build | PDF for "Download capability statement". Until set, the button reads "Request capability statement". |
 | `NEXT_PUBLIC_PLAUSIBLE_DOMAIN` | build | Turns on privacy-friendly analytics. Events are always recorded in `window.__ktEvents`. |
@@ -135,6 +135,6 @@ Settled:
 - **Hosting:** Next.js is exported as static files so it runs on the current Cloudflare Pages setup; the form's server side is a Pages Function (the pattern the live site already uses) instead of a Next.js server route.
 - **3D art:** the corridor and the sphere's transformation are modelled and animated in Blender by script (`art/`), with plain shapes: racks, trays, shelves and a terminal as clean boxes. A 3D artist can replace the model files without code changes. If a model fails to load, a stand-in built in code takes its place. The room's surfaces carry subtle photo textures (Higgsfield, `art/src/`) baked into its light; the hum and the ring-lock tick are recordings, fetched only when sound is turned on, with the synthesised sounds as the fallback.
 - **Screen effects:** the cyan glow is a real selective bloom pass on the Full tier; the Light tier uses soft sprites instead. Film grain and darkened edges are CSS overlays on the Full tier.
-- **Lead store:** Cloudflare KV (already in use) instead of a database table. Konnector CRM's API needs fields a web enquiry cannot supply, so the CRM push is a signed webhook waiting for an inbound-lead endpoint on the CRM side.
+- **Lead store:** Cloudflare KV (already in use) instead of a database table. Deploy the CRM migration and endpoint first. See `docs/WEBSITE.md` in Konnector-CRM. Use separate secrets for staging and production. The CRM request can retry twice for temporary failures without sending duplicate emails. Monitor `crm_delivery_failed` and reconcile using the original ENQUIRIES record and receipt timestamp. Replaying the original event is idempotent. Resubmitting the form is a new inquiry. Remove LEAD_WEBHOOK_URL to stop forwarding.
 - **Security headers:** Next.js writes small inline scripts, so `script-src` allows `'unsafe-inline'`. The other directives match the live site.
 - **Not yet done:** Safari on a real iPhone or Mac, Firefox with 3D on a real laptop, an older phone, a session with a screen reader, real email sending, and the A/B headline split (one headline is set per build). See `docs/phase-5-gate.md`.
