@@ -158,9 +158,10 @@ html[data-scene=night] .ticks li::before{border-color:var(--cy)}
 #record.off{opacity:0;transform:translate(-50%,20px);pointer-events:none}
 #record h3{margin:0;font:500 11px/1.3 var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--fg2)}
 #record h3 b{display:block;color:var(--fg);font:800 17px/1 var(--disp);letter-spacing:.04em}
-#record ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+#record ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr .8fr 1.55fr 1.3fr 1fr;gap:6px}
 #record li{position:relative;padding:7px 8px 6px;border-radius:10px;border:1px solid var(--panel-line);font:500 11px/1.25 var(--mono);color:var(--fg2);transition:all .5s var(--ease)}
-#record li strong{display:block;font:800 14px/1.1 var(--disp);text-transform:uppercase;letter-spacing:.03em;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#record li strong{display:block;font:800 14px/1.1 var(--disp);text-transform:uppercase;letter-spacing:.03em;color:var(--fg);overflow-wrap:anywhere}
+#record li em{overflow-wrap:anywhere}
 #record li em{display:block;font-style:normal}
 #record li.now{border-color:var(--cy);box-shadow:inset 0 0 0 1px var(--cy)}
 #record li.done{background:var(--cy);border-color:var(--cy);color:#00313f}
@@ -192,14 +193,15 @@ footer b{font:800 16px/1 var(--disp);letter-spacing:.06em;text-transform:upperca
 @media (max-width:1180px){ #way{display:none} nav.main a{padding:0 10px} nav.main a b{display:none} }
 @media (max-width:980px){
   header{grid-template-columns:1fr auto}
-  nav.main{display:none;position:fixed;top:70px;left:14px;right:14px;height:auto;flex-direction:column;padding:8px;border-radius:20px}
+  nav.main{display:none;position:fixed;top:70px;left:14px;right:14px;height:auto;max-height:calc(100dvh - 80px);overflow:auto;flex-direction:column;padding:8px;border-radius:20px}
   nav.main.open{display:flex}
-  nav.main a{height:48px;font-size:14px}
+  nav.main a{height:48px;flex-shrink:0;font-size:14px}
   nav.main a b{display:inline}
   .menu-btn{display:inline-flex}
   .head-cta{display:none}
   #record{grid-template-columns:1fr;gap:8px;bottom:10px;padding:10px 12px}
   #record .keeps{display:none}
+  #record ol{grid-template-columns:repeat(5,1fr)}
   #record h3{display:flex;justify-content:space-between;align-items:baseline}
   #record h3 b{display:inline;font-size:15px}
   #record li{padding:0;height:6px;border-radius:4px;font-size:0}
@@ -217,12 +219,12 @@ footer b{font:800 16px/1 var(--disp);letter-spacing:.06em;text-transform:upperca
   #record{bottom:8px;width:calc(100% - 20px)}
 }
 /* shorter portrait screens (phones with browser bars, foldable cover screens): a shorter hero card leaves the name clear */
-@media (max-aspect-ratio:9/10) and (max-height:760px), (max-width:700px) and (max-height:760px){ #top .lede{display:none} }
-/* short portrait phones, and near-square portrait screens (foldables open, where the 9:16 shot is far taller than the screen),
-   with the film on: the section intro lines give way so each scene's gate, floor words and people stay clear of the card */
+@media (max-aspect-ratio:9/10), (max-width:700px), (max-height:560px){ #top .intro-detail{display:none} }
+/* Keep the introduction readable on short phones and near-square portrait screens. */
 @media (max-aspect-ratio:9/10) and (max-height:760px), (max-aspect-ratio:9/10) and (min-aspect-ratio:3/4){
-  html.film-tall .card .lede,html.film-tall #accept .note{display:none}
+  html.film-tall #promise .lede,html.film-tall #accept .note{display:none}
   html.film-tall .card{padding:16px 14px}
+  #contact .card{margin-top:30svh}
   html.film-tall .card h2{font-size:clamp(28px,8.6vw,34px)}
   html.film-tall .idx{gap:4px}html.film-tall .idx li{grid-template-columns:22px 1fr}html.film-tall .idx em{display:none}
   html.film-tall .svc{gap:4px}html.film-tall .svc strong{font-size:16px}
@@ -240,7 +242,7 @@ footer b{font:800 16px/1 var(--disp);letter-spacing:.06em;text-transform:upperca
   .svc span{display:none}
   .svc strong{font-size:18px}
   .idx{gap:5px;margin-top:10px;padding-top:8px}.idx strong{font-size:16px}.idx em{font-size:9.5px}
-  #promise .lede,#accept .svc{display:none}
+  #promise .lede{display:none}
   .ticks{gap:4px;margin-top:8px}.ticks li{font-size:14px}
   #record h3{font-size:10px}#record h3 b{font-size:13px}
 }
@@ -264,8 +266,9 @@ footer b{font:800 16px/1 var(--disp);letter-spacing:.06em;text-transform:upperca
 /* short screens: phones held sideways, flip-phone cover screens */
 @media (max-height:560px){
   header{inset:8px 10px auto}
-  .pill,nav.main,.btn,.menu-btn{height:38px}
-  nav.main a{height:30px}
+  .pill,.btn,.menu-btn{height:38px}
+  nav.main{top:50px;max-height:calc(100dvh - 56px)}
+  nav.main a{height:40px}
   #bar{height:2px}
   .card{top:58px;margin:58px 0 18vh;padding:14px 18px;width:min(100%,30rem)}
   #top .card{bottom:16px;margin-bottom:16px;padding:12px 16px}
@@ -281,14 +284,24 @@ footer b{font:800 16px/1 var(--disp);letter-spacing:.06em;text-transform:upperca
   .hint{display:none}
   .row{margin-top:10px}
   .mail{font-size:24px}
-  #record{display:none}
-  footer{padding-bottom:22px}
+  #record{grid-template-columns:1fr;gap:4px;bottom:4px;padding:5px 12px}
+  #record h3{font-size:0}
+  #record h3 b{font-size:13px;letter-spacing:.04em}
+  #record .keeps,#record ol{display:none}
+  footer{padding-bottom:38px}
 }
-/* very small screens (classic flip phones, flip-phone covers): headline, one line, one button */
+/* Flip-phone covers: keep the six buttons and the full service detail dialog. */
 @media (max-height:420px) and (max-width:480px){
-  .card .lede,.svc,.idx,.ticks,.card .note{display:none}
-  #top .lede{display:none}
-  .row .btn.ghost{display:none}
+  .card .ticks,.card .note,#build .lede{display:none}
+  .card,#top .card{margin-top:54px;padding:10px 12px}
+  .card .lede{font-size:14px;line-height:1.35}
+  #promise h2{display:none}
+  #contact .card{margin-top:54px}
+  #contact .lede{display:none}
+  .idx li{grid-template-columns:20px 1fr}
+  .idx em{display:none}
+  .idx button.sv{display:block;min-height:26px}
+  #top .row .btn.ghost{display:none}
   .row .btn{height:36px;font-size:13px;padding:0 12px}
   .mail{font-size:18px}
   h1{font-size:clamp(26px,10vw,34px)}
@@ -314,7 +327,9 @@ html[data-scene=night] .kd{--fbg:rgba(2,4,9,.55);--fline:rgba(255,255,255,.3);--
 .fld{display:flex;flex-direction:column;gap:6px;border:0;margin:0;padding:0;min-width:0}
 .fld label,.fld legend{font:500 11.5px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.06em;padding:0;color:var(--fg)}
 .fld .opt{color:var(--fg2)}
-.fld input,.fld textarea{width:100%;background:var(--fbg);color:var(--fg);border:1px solid var(--fline);border-radius:14px;padding:12px 14px;font:16px/1.4 var(--body);min-height:48px}
+.fld input,.fld textarea,.fld select{width:100%;background:var(--fbg);color:var(--fg);border:1px solid var(--fline);border-radius:14px;padding:12px 14px;font:16px/1.4 var(--body);min-height:48px}
+.fld select option{background:var(--paper);color:var(--ink)}
+#pServiceE:empty{display:none}
 .fld textarea{min-height:110px;resize:vertical}
 .fld input:focus,.fld textarea:focus{outline:2px solid var(--cy);outline-offset:1px;border-color:var(--cy)}
 .fld [aria-invalid=true]{border-color:var(--warn)}
@@ -426,7 +441,7 @@ button.sv:focus-visible{outline:2px solid var(--cy);outline-offset:3px;border-ra
   .pill,nav.main{height:max(46px,calc(30px + 18 * var(--u)))}
   nav.main a{height:max(36px,calc(22px + 16 * var(--u)));font-size:calc(11px + 2.5 * var(--u))}
   .brand{font-size:max(19px,calc(11px + 11 * var(--u)))}
-  #record{width:min(calc(100% - 28px),max(980px,calc(380px + 700 * var(--u))))}
+  #record{width:min(calc(100% - 28px),max(1140px,calc(500px + 760 * var(--u))))}
   #record h3,#record li,#record .keeps span{font-size:max(11px,calc(7px + 5 * var(--u)))}
   #record h3 b{font-size:max(17px,calc(9px + 10 * var(--u)))}
   #record li strong{font-size:max(14px,calc(7px + 9 * var(--u)))}
@@ -438,4 +453,11 @@ button.sv:focus-visible{outline:2px solid var(--cy);outline-offset:3px;border-ra
   .fld label,.fld legend{font-size:calc(7.5px + 6 * var(--u))}
   .fld input,.fld textarea{font-size:calc(11.5px + 7 * var(--u))}
   .fld .help,.fld .err{font-size:calc(8.5px + 6 * var(--u))}
+}
+@media (max-width:560px){
+  .btn{max-width:100%;white-space:normal;text-align:center;line-height:1.2;min-height:44px;height:auto;padding-block:8px}
+  .kd .btn,.kd h2,.card h1,.card h2,.kd a,.kd .svc{overflow-wrap:anywhere}
+  .kd .palt .btn{padding-inline:10px}
+  .kd .dlg{overscroll-behavior:contain}
+  .fld select{padding-inline:8px}
 }

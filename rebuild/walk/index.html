@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="/assets/walk/walk.css?v=820270aad7">
 </head>
 <body>
-<a class="skip" href="#gap">Skip to content</a>
+<a class="skip" href="#gap" tabindex="0">Skip to content</a>
 <canvas id="stage" aria-hidden="true"></canvas>
 <div id="film" aria-hidden="true" data-src="/assets/walk/media/"></div>
 <div class="shade"></div>
@@ -47,7 +47,7 @@
   <section class="beat" id="top" data-zone="Site entrance">
     <div class="card">
       <h1>Technology delivered.<span>End2End.</span></h1>
-      <p class="lede">We connect systems so the information one team enters is ready for the next team to use. Public and private sector organizations bring us one integration challenge, or the whole project from first plan to final handover.</p>
+      <p class="lede">We connect systems so the information one team enters is ready for the next team to use.<span class="intro-detail"> Public and private sector organizations bring us one integration challenge, or the whole project from first plan to final handover.</span></p>
       <div class="row"><button class="btn cy" type="button" data-form>Start a project</button><a class="btn ghost" href="#gap" data-go="gap">Walk the site</a></div>
       <div class="hint"><i></i>Scroll to walk through</div>
     </div>
@@ -170,7 +170,7 @@
       <h2>Your project.<span>Our next site.</span></h2>
       <p class="lede">Bring us one integration challenge or a whole program. We will come back with a plan.</p>
       <p class="keep"><a class="mail" href="mailto:george@konnectortech.com">george@konnectortech.com</a></p>
-      <div class="row"><button class="btn cy" type="button" data-form data-need="Integration assessment: ">Request an integration assessment</button><button class="btn ghost" type="button" data-form>Start a project</button></div>
+      <div class="row"><button class="btn cy" type="button" data-form data-service="1">Request an integration assessment</button><button class="btn ghost" type="button" data-form>Start a project</button></div>
     </div>
   </section>
 </main>
@@ -178,7 +178,7 @@
 <footer>
   <span><b>Konnector Tech</b> &nbsp;Technology delivered. End2End</span>
   <span>© 2026 Konnector LLC, Georgia · Atlanta, Georgia</span>
-  <span>Prototype · scenes and the delivery record are illustrative examples</span>
+  <span>Scenes and the delivery record are illustrative examples.</span>
 </footer>
 
 <aside id="record" aria-label="Delivery record, example">
@@ -208,7 +208,8 @@
           <label><input type="radio" name="sector" value="Not sure yet" checked><span>Not sure yet</span></label>
         </div>
       </fieldset>
-      <div class="fld full"><label for="pNeed">What do you need delivered?</label><textarea id="pNeed" name="need" aria-describedby="pNeedH" required maxlength="3800"></textarea><p class="help" id="pNeedH">A few lines on the project and where it stands today.</p><p class="err" id="pNeedE"></p></div>
+      <div class="fld full"><label for="pService">Service</label><select id="pService" name="service"><option value="">General project enquiry</option></select><p class="err" id="pServiceE"></p></div>
+      <div class="fld full"><label for="pNeed">What do you need delivered?</label><textarea id="pNeed" name="need" aria-describedby="pNeedH" required maxlength="3800"></textarea><p class="help" id="pNeedH">Describe your project in at least 10 characters, excluding spaces.</p><p class="err" id="pNeedE"></p></div>
       <div class="fld full"><label for="pWhen">When does it need to land? <span class="opt">(optional)</span></label><input id="pWhen" name="when" maxlength="120"></div>
       <div class="hp" aria-hidden="true"><label for="pWeb">Leave this field empty</label><input id="pWeb" name="kt_hp" tabindex="-1" autocomplete="off"></div>
       <div class="full" id="pTs"></div>
@@ -223,7 +224,7 @@
       <p class="note" id="pNote">Preview: this prototype does not send messages yet. To reach the team today, send the same details by email.</p>
       <div class="row"><a class="btn cy" id="mailIt" href="mailto:george@konnectortech.com">Send it by email</a><button class="btn ghost" type="button" data-close>Back to the site</button></div>
     </div>
-    <div class="palt"><a class="btn ghost" href="mailto:george@konnectortech.com?subject=Book%20a%2030-minute%20call">Book a 30-minute call</a><a class="btn ghost" href="mailto:george@konnectortech.com">Email george@konnectortech.com</a></div>
+    <div class="palt"><a class="btn ghost" href="mailto:george@konnectortech.com?subject=Request%20a%2030-minute%20call">Request a 30-minute call</a><a class="btn ghost" href="mailto:george@konnectortech.com">Email george@konnectortech.com</a></div>
   </div>
 </dialog>
 
@@ -251,6 +252,6 @@
 <script src="/assets/walk/dioramas.js?v=32d0f28ba1"></script>
 <script src="/assets/walk/world.js?v=8fabe84be1"></script>
 <script src="/assets/walk/film.js?v=d40434e6a6"></script>
-<script src="/assets/walk/app.js?v=ff5fd01c16"></script>
+<script type="module" src="/assets/walk/app.js"></script>
 </body>
 </html>

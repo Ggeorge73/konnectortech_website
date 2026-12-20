@@ -4,9 +4,11 @@
 //   2. validates the fields (only the fields the form shows are accepted);
 //   3. runs the invisible bot check (Cloudflare Turnstile, when TURNSTILE_SECRET_KEY is set);
 //   4. stores the lead in the ENQUIRIES KV namespace, so no enquiry is lost if email fails;
-//   5. emails Konnector (NOTIFY_TO) with Reply-To set to the visitor, and sends the visitor a confirmation (Resend);
+//   5. emails the owner (NOTIFY_TO on previews) with Reply-To set to the visitor and sends a confirmation (Resend);
 //   6. pushes the lead to LEAD_WEBHOOK_URL when set (for Konnector CRM, once it has an inbound-lead interface).
 // Submissions that fill the hidden spam trap are stored under a "suspect:" key and are not emailed.
+import { brief, services } from '../../walk/assets/walk/enquiry.js';
+
 const json = (body, status = 200, headers = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers } });
 
@@ -15,23 +17,26 @@ const SECTORS = ['Public sector', 'Private sector', 'Not sure yet'];
 const RATE_LIMIT = 5;
 const RATE_WINDOW = 600; // seconds (KV's minimum TTL is 60)
 const DEFAULT_FROM = 'Konnector Tech Website <website@konnectortech.com>';
+const OWNER = 'george@konnectortech.com';
 const REPLY_PROMISE = '48 hours'; // the owner's response promise since Dec 2026 (was one business day, 14 Nov 2026)
 
 /** Schema validation. Returns { value } or { errors } keyed by field, in plain words. */
 export function validate(data) {
+  const { service, message, valid } = brief(clean(data.message, 4000), clean(data.service, 120));
   const value = {
     name: clean(data.name, 120),
     email: clean(data.email, 254),
     organization: clean(data.organization, 160),
     sector: SECTORS.includes(data.sector) ? data.sector : 'Not sure yet',
-    message: clean(data.message, 4000),
+    service, message,
     deadline: clean(data.deadline, 120),
   };
   const errors = {};
   if (!value.name) errors.name = 'Please add your name.';
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.email)) errors.email = 'Please enter a valid email address.';
   if (!value.organization) errors.organization = 'Please add your organization.';
-  if (value.message.length < 10) errors.message = 'Please tell us a little about what you need delivered.';
+  if (service && !services.includes(service)) errors.service = 'Please choose a service.';
+  if (!valid) errors.message = 'Please add at least 10 characters of your own, excluding spaces.';
   return Object.keys(errors).length ? { errors } : { value };
 }
 
@@ -110,7 +115,15 @@ async function pushLead(env, lead) {
 export async function onRequestPost({ request, env, waitUntil }) {
   const kv = env.ENQUIRIES;
   const ip = request.headers.get('CF-Connecting-IP') || '';
-  if (await rateLimited(kv, ip)) return json({ error: 'Too many requests' }, 429, { 'Retry-After': String(RATE_WINDOW) });
+  const production = ['konnectortech.com', 'www.konnectortech.com'].includes(new URL(request.url).hostname);
+  try {
+    if (production && (!kv || !ip)) throw new Error('Missing rate-limit binding or IP');
+    if (await rateLimited(kv, ip)) return json({ error: 'Too many requests' }, 429, { 'Retry-After': String(RATE_WINDOW) });
+  } catch {
+    // Nothing has been accepted or sent. Retrying cannot duplicate a delivery on this path.
+    console.error('[contact] rate_limit_unavailable: check ENQUIRIES binding and KV availability');
+    return json({ error: 'Temporarily unavailable. Please retry in a minute.' }, 503, { 'Retry-After': '60' });
+  }
 
   let data;
   try {
@@ -128,7 +141,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
   const check = suspect ? { ok: true, codes: [] } : await botCheck(env, clean(data.turnstileToken, 4096), ip);
   if (!check.ok) {
     // kept for 30 days for review, never emailed, so a real visitor who was refused can still be found
-    console.warn(`[contact] bot check refused (${check.codes.join(', ') || 'no reason given'}): ${lead.email}`);
+    console.warn(`[contact] bot check refused (${check.codes.join(', ') || 'no reason given'})`);
     if (kv) {
       try {
         await kv.put(`unverified:${lead.receivedAt}:${crypto.randomUUID()}`, JSON.stringify({ ...lead, codes: check.codes }), { expirationTtl: 30 * 86400 });
@@ -138,8 +151,6 @@ export async function onRequestPost({ request, env, waitUntil }) {
     }
     return json({ error: 'Could not verify the request', reason: check.codes }, 403);
   }
-
-  console.log(`[contact]${suspect ? ' [suspect]' : ''} ${lead.name} <${lead.email}> · ${lead.organization} · ${lead.sector}`);
 
   let saved = false;
   if (kv) {
@@ -152,13 +163,15 @@ export async function onRequestPost({ request, env, waitUntil }) {
   }
   if (suspect) return json({ ok: true }); // likely a bot: stored for review (if KV is bound), not emailed
 
-  const text = [`Name: ${lead.name}`, `Email: ${lead.email}`, `Organization: ${lead.organization}`, `Sector: ${lead.sector}`, `Needs to land: ${lead.deadline || '—'}`, `Received: ${lead.receivedAt}`, `Page: ${lead.page || '—'}`, '', lead.message,
+  const serviceLine = `Service: ${lead.service || 'General project enquiry'}`;
+  const text = [`Name: ${lead.name}`, `Email: ${lead.email}`, `Organization: ${lead.organization}`, `Sector: ${lead.sector}`, serviceLine, `Needs to land: ${lead.deadline || '—'}`, `Received: ${lead.receivedAt}`, `Page: ${lead.page || '—'}`, '', lead.message,
     ...(check.misconfigured ? ['', `Note: the website's bot check is not set up correctly (${check.codes.join(', ')}). Check TURNSTILE_SECRET_KEY in Cloudflare Pages.`] : [])].join('\n');
   let notified = 'not_configured';
-  if (env.NOTIFY_TO) {
-    notified = await email(env, { to: env.NOTIFY_TO.split(',').map((s) => s.trim()).filter(Boolean), reply_to: lead.email, subject: `New enquiry: ${lead.organization} (${lead.sector})`, text });
+  const recipient = production ? OWNER : env.NOTIFY_TO;
+  if (recipient) {
+    notified = await email(env, { to: recipient.split(',').map((s) => s.trim()).filter(Boolean), reply_to: lead.email, subject: `New enquiry: ${lead.organization} (${lead.sector})`, text });
   }
-  if (notified === 'not_configured') console.log('[contact] email not configured; enquiry body follows\n' + text);
+  if (notified !== 'sent') console.error(`[contact] owner_notification_${notified} receivedAt=${lead.receivedAt} saved=${saved}`);
 
   // Only report failure when the enquiry was neither emailed nor stored, so the visitor knows to email instead.
   if (notified !== 'sent' && !saved) return json({ error: 'Could not send enquiry' }, 502);
@@ -167,9 +180,9 @@ export async function onRequestPost({ request, env, waitUntil }) {
   const after = Promise.allSettled([
     email(env, {
       to: [lead.email],
-      reply_to: env.CONFIRM_REPLY_TO || 'george@konnectortech.com',
+      reply_to: production ? OWNER : env.CONFIRM_REPLY_TO || OWNER,
       subject: 'We have your enquiry | Konnector Tech',
-      text: `Hello ${lead.name.split(/\s+/)[0]},\n\nThank you for telling us what you need delivered. Your enquiry is with our delivery team, and we will reply within ${REPLY_PROMISE}.\n\nIf anything changes before then, reply to this email.\n\nKonnector Tech\nTechnology delivered. End2End\nhttps://www.konnectortech.com\n\nWhat you sent us:\n${lead.message}`,
+      text: `Hello ${lead.name.split(/\s+/)[0]},\n\nThank you for telling us what you need delivered. Your enquiry is with our delivery team, and we will reply within ${REPLY_PROMISE}.\n\nIf anything changes before then, reply to this email.\n\nKonnector Tech\nTechnology delivered. End2End\nhttps://www.konnectortech.com\n\n${serviceLine}\nWhat you sent us:\n${lead.message}`,
     }),
     pushLead(env, lead),
   ]);

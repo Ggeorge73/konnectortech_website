@@ -81,13 +81,50 @@ addEventListener('load', measure);
 
 /* ---------- UI: nav, menu, copy, record, wayfinder ---------- */
 const nav = $('#nav'), menuBtn = $('#menuBtn');
-menuBtn.addEventListener('click', () => { const o = nav.classList.toggle('open'); menuBtn.setAttribute('aria-expanded', o); });
-$$('[data-go]').forEach(a => a.addEventListener('click', e => {
-  e.preventDefault(); nav.classList.remove('open'); menuBtn.setAttribute('aria-expanded', false);
-  const id = a.dataset.go, i = goTo[id];
-  const top = i === undefined ? document.getElementById(id).offsetTop : Math.max(0, anchors[i]);
-  window.scrollTo({ top, behavior: RM ? 'auto' : 'smooth' });
+function toggleMenu(open) {
+  nav.classList.toggle('open', open);
+  menuBtn.setAttribute('aria-expanded', String(open));
+  if (open) nav.querySelector('a').focus({ preventScroll: true });
+}
+menuBtn.addEventListener('click', () => toggleMenu(!nav.classList.contains('open')));
+addEventListener('keydown', e => {
+  if (e.key === 'Escape' && nav.classList.contains('open')) {
+    toggleMenu(false);
+    menuBtn.focus();
+  }
+});
+function visit(id, smooth = false) {
+  const section = document.getElementById(id)?.closest('.beat');
+  if (!section) return;
+  measure();
+  window.scrollTo({ top: Math.max(0, anchors[goTo[section.id]]), behavior: smooth && !RM ? 'smooth' : 'instant' });
+}
+// WebKit's default keyboard mode skips links without an explicit tab stop.
+$$('[data-go]').forEach(a => { a.tabIndex = 0; });
+$$('[data-go], .skip').forEach(a => a.addEventListener('click', e => {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  const compact = nav.classList.contains('open');
+  toggleMenu(false);
+  if (location.hash !== a.hash) history.pushState(null, '', a.hash);
+  visit(a.hash.slice(1), true);
+  if (compact) menuBtn.focus({ preventScroll: true });
+  if (a.classList.contains('skip')) {
+    const section = $('#gap');
+    section.tabIndex = -1;
+    section.focus({ preventScroll: true });
+  }
 }));
+function restoreSection() {
+  if (location.hash) visit(location.hash.slice(1));
+}
+addEventListener('load', restoreSection);
+addEventListener('hashchange', restoreSection);
+addEventListener('popstate', () => {
+  document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
+  toggleMenu(false);
+  requestAnimationFrame(() => visit(location.hash.slice(1) || 'top'));
+});
 
 const rec = $('#record'), recNow = $('#recNow'), recLis = $$('#record li'), keeps = $$('#record .keeps span');
 const cards = $$('.beat').map(sec => ({ sec, card: sec.querySelector('.card') }));
