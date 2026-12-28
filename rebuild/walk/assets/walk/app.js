@@ -1,18 +1,54 @@
+import { services, brief } from './enquiry.js';
+
 (() => {
   const dlg = document.getElementById('planDlg'), form = document.getElementById('planForm'), done = document.getElementById('planDone');
-  const open = need => {
-    const t = document.getElementById('pNeed');
-    if (need && !t.value) t.value = need;
+  const service = document.getElementById('pService');
+  const labels = ['Technology integration', 'Sales and sourcing', 'Project and program delivery',
+    'Product strategy', 'Implementation and adoption', 'Staffing and teaming'];
+  services.forEach((name, i) => service.add(new Option(labels[i], name)));
+  const open = number => {
+    service.value = services[number - 1] || '';
+    msg.textContent = '';
+    Object.keys(checks).forEach(id => err(id, ''));
     form.hidden = false; done.hidden = true;
     if (dlg.showModal) { if (!dlg.open) dlg.showModal(); } else dlg.setAttribute('open', '');
-    setTimeout(() => document.getElementById('pName').focus(), 30);
+    dlg.querySelector('.dlg').scrollTop = 0;
+    document.getElementById('pName').focus({ preventScroll: true });
   };
-  window.__openPlan = need => { const t = document.getElementById('pNeed'); if (need && (!t.value || t.dataset.pre === t.value)) { t.value = need; t.dataset.pre = need; } open(); };
-  document.querySelectorAll('[data-form]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); open(b.dataset.need); }));
+  window.__openPlan = open;
+  document.querySelectorAll('[data-form]').forEach(b => b.addEventListener('click', e => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault(); open(b.dataset.service);
+  }));
   const close = () => dlg.close ? dlg.close() : dlg.removeAttribute('open');
   dlg.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', close));
   dlg.addEventListener('click', e => { if (e.target === dlg) close(); });
-  const err = (id, msg) => { const f = document.getElementById(id); f.setAttribute('aria-invalid', msg ? 'true' : 'false'); document.getElementById(id + 'E').textContent = msg || ''; if (msg) f.setAttribute('aria-describedby', id + 'E' + (id === 'pNeed' ? ' pNeedH' : '')); return !msg; };
+  const err = (id, warning) => {
+    const field = document.getElementById(id);
+    document.getElementById(id + 'E').textContent = warning;
+    if (warning) {
+      field.setAttribute('aria-invalid', 'true');
+      field.setAttribute('aria-describedby', id + 'E' + (id === 'pNeed' ? ' pNeedH' : ''));
+    } else {
+      field.removeAttribute('aria-invalid');
+      if (id === 'pNeed') field.setAttribute('aria-describedby', 'pNeedH');
+      else field.removeAttribute('aria-describedby');
+    }
+  };
+  const checks = {
+    pName: v => v ? '' : 'Please add your name.',
+    pMail: v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? '' : 'Please add a work email we can reply to.',
+    pOrg: v => v ? '' : 'Please add your organization.',
+    pService: v => !v || services.includes(v) ? '' : 'Please choose a service.',
+    pNeed: v => brief(v).valid ? '' : 'Please add at least 10 characters of your own, excluding spaces.',
+  };
+  const validate = id => err(id, checks[id](document.getElementById(id).value.trim()));
+  for (const id of Object.keys(checks)) {
+    const field = document.getElementById(id);
+    const recheck = () => { if (field.hasAttribute('aria-invalid')) validate(id); };
+    field.addEventListener('input', recheck);
+    field.addEventListener('blur', recheck);
+  }
   // On konnectortech.com (and its Cloudflare Pages previews) the form posts to the site's /api/contact, with the fields
   // that handler accepts: name, email, organization, sector, message, deadline, page, kt_hp (spam trap) and, where the
   // build carries a bot-check site key (<meta name="kt-turnstile">), the invisible Cloudflare Turnstile token.
@@ -46,33 +82,30 @@
   form.addEventListener('submit', async e => {
     e.preventDefault(); msg.textContent = '';
     const v = Object.fromEntries(new FormData(form));
-    const pre = (document.getElementById('pNeed').dataset.pre || '').trim();
-    const need = v.need.trim(), own = need === pre ? '' : need;
-    const ok = [
-      err('pName', v.name.trim() ? '' : 'Please add your name.'),
-      err('pMail', /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email.trim()) ? '' : 'Please add a work email we can reply to.'),
-      err('pOrg', v.organization.trim() ? '' : 'Please add your organization.'),
-      err('pNeed', own.length >= 10 ? '' : 'Please add a few lines on what you need delivered.'),
-    ];
-    if (ok.includes(false)) { form.querySelector('[aria-invalid=true]').focus(); return; }
-    const message = need + (v.when.trim() ? '\n\nWhen does it need to land? ' + v.when.trim() : '');
+    if (btn.disabled) return;
+    Object.keys(checks).forEach(validate);
+    const bad = form.querySelector('[aria-invalid=true]');
+    if (bad) { bad.focus(); return; }
+    const need = v.need.trim();
+    const message = (v.service || 'General project enquiry') + '\n' + need + (v.when.trim() ? '\n\nWhen does it need to land? ' + v.when.trim() : '');
     const body = `Name: ${v.name}\nWork email: ${v.email}\nOrganization: ${v.organization || '-'}\nSector: ${v.sector}\n\nWhat do you need delivered?\n${message}`;
     document.getElementById('mailIt').href = 'mailto:george@konnectortech.com?subject=' + encodeURIComponent('Delivery plan request: ' + (v.organization || v.name)) + '&body=' + encodeURIComponent(body);
     if (!LIVE) { showDone(v, false); return; } // preview: no server here, so offer the same details by email
     btn.disabled = true; btn.textContent = 'Sending…';
     try {
       const r = await fetch('/api/contact', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: v.name.trim(), email: v.email.trim(), organization: v.organization.trim(), sector: v.sector, message: need, deadline: v.when.trim(), page: location.pathname, kt_hp: v.kt_hp || '', turnstileToken: await token() }) });
+        body: JSON.stringify({ name: v.name.trim(), email: v.email.trim(), organization: v.organization.trim(), sector: v.sector, service: v.service, message: need, deadline: v.when.trim(), page: location.pathname, kt_hp: v.kt_hp || '', turnstileToken: await token() }) });
+      if (r.status === 503) { msg.textContent = 'We could not accept your request. Your details are still here. Try again in a minute or email george@konnectortech.com.'; return; }
       if (r.status === 429) { msg.textContent = 'You have sent several requests in a short time. Please try again in a few minutes, or email george@konnectortech.com.'; return; }
       if (r.status === 400) { // the server names the fields it could not accept
-        const f = ((await r.json().catch(() => ({}))).fields) || {}, ids = { name: 'pName', email: 'pMail', organization: 'pOrg', message: 'pNeed' };
+        const f = ((await r.json().catch(() => ({}))).fields) || {}, ids = { name: 'pName', email: 'pMail', organization: 'pOrg', service: 'pService', message: 'pNeed' };
         Object.entries(ids).forEach(([k, id]) => { if (f[k]) err(id, f[k]); });
         const bad = form.querySelector('[aria-invalid=true]'); if (bad) { bad.focus(); return; }
         throw new Error('rejected');
       }
       if (r.status === 403) { msg.textContent = 'We could not verify the request. Please try again, or email george@konnectortech.com and we will reply within 48 hours.'; return; }
-      if (!r.ok) throw new Error('send failed');
-      form.reset(); delete document.getElementById('pNeed').dataset.pre;
+      if (!r.ok || (await r.json()).ok !== true) throw new Error('send failed');
+      form.reset();
       showDone(v, true);
     } catch {
       msg.textContent = 'Something went wrong sending your request. Please email george@konnectortech.com and we will reply within 48 hours.';
@@ -109,5 +142,5 @@
   dlg.addEventListener('click', e => { if (e.target === dlg) close(); });
   $('svcPrev').addEventListener('click', () => show(cur - 1));
   $('svcNext').addEventListener('click', () => show(cur + 1));
-  $('svcGo').addEventListener('click', () => { const d = S[cur - 1]; close(); window.__openPlan && window.__openPlan('Service ' + String(d.n).padStart(2, '0') + ', ' + d.title + ': '); });
+  $('svcGo').addEventListener('click', () => { close(); window.__openPlan(cur); });
 })();

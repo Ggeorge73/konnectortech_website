@@ -81,13 +81,50 @@ addEventListener('load', measure);
 
 /* ---------- UI: nav, menu, copy, record, wayfinder ---------- */
 const nav = $('#nav'), menuBtn = $('#menuBtn');
-menuBtn.addEventListener('click', () => { const o = nav.classList.toggle('open'); menuBtn.setAttribute('aria-expanded', o); });
-$$('[data-go]').forEach(a => a.addEventListener('click', e => {
-  e.preventDefault(); nav.classList.remove('open'); menuBtn.setAttribute('aria-expanded', false);
-  const id = a.dataset.go, i = goTo[id];
-  const top = i === undefined ? document.getElementById(id).offsetTop : Math.max(0, anchors[i]);
-  window.scrollTo({ top, behavior: RM ? 'auto' : 'smooth' });
+function toggleMenu(open) {
+  nav.classList.toggle('open', open);
+  menuBtn.setAttribute('aria-expanded', String(open));
+  if (open) nav.querySelector('a').focus({ preventScroll: true });
+}
+menuBtn.addEventListener('click', () => toggleMenu(!nav.classList.contains('open')));
+addEventListener('keydown', e => {
+  if (e.key === 'Escape' && nav.classList.contains('open')) {
+    toggleMenu(false);
+    menuBtn.focus();
+  }
+});
+function visit(id, smooth = false) {
+  const section = document.getElementById(id)?.closest('.beat');
+  if (!section) return;
+  measure();
+  window.scrollTo({ top: Math.max(0, anchors[goTo[section.id]]), behavior: smooth && !RM ? 'smooth' : 'instant' });
+}
+// WebKit's default keyboard mode skips links without an explicit tab stop.
+$$('[data-go]').forEach(a => { a.tabIndex = 0; });
+$$('[data-go], .skip').forEach(a => a.addEventListener('click', e => {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  const compact = nav.classList.contains('open');
+  toggleMenu(false);
+  if (location.hash !== a.hash) history.pushState(null, '', a.hash);
+  visit(a.hash.slice(1), true);
+  if (compact) menuBtn.focus({ preventScroll: true });
+  if (a.classList.contains('skip')) {
+    const section = $('#gap');
+    section.tabIndex = -1;
+    section.focus({ preventScroll: true });
+  }
 }));
+function restoreSection() {
+  if (location.hash) visit(location.hash.slice(1));
+}
+addEventListener('load', restoreSection);
+addEventListener('hashchange', restoreSection);
+addEventListener('popstate', () => {
+  document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
+  toggleMenu(false);
+  requestAnimationFrame(() => visit(location.hash.slice(1) || 'top'));
+});
 
 const rec = $('#record'), recNow = $('#recNow'), recLis = $$('#record li'), keeps = $$('#record .keeps span');
 const cards = $$('.beat').map(sec => ({ sec, card: sec.querySelector('.card') }));
@@ -147,19 +184,25 @@ function ui(t) {
 /* ---------- 3D ---------- */
 const canvas = $('#stage');
 let renderer = null;
-try {
-  if (!window.THREE) throw new Error('three.js not loaded');
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-} catch (e) { renderer = null; }
-
-if (!renderer) {
-  document.documentElement.classList.add('no3d');
-  $('#loading').remove();
-  const loop = () => { target = scrollTravel(); travel = target; ui(travel); requestAnimationFrame(loop); };
-  loop();
-} else {
-  start();
+const rootClasses = document.documentElement.classList;
+if (!window.__film) rootClasses.add('show-3d');
+// Keep navigation and progress live without building a second entrance scene.
+// Start WebGL only if a section actually needs the fallback.
+function filmFrame() {
+  travel = target = scrollTravel();
+  ui(travel);
+  if (rootClasses.contains('show-3d') && !rootClasses.contains('no3d')) {
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+      start().catch(() => { rootClasses.add('no3d'); filmFrame(); });
+      return;
+    } catch {
+      rootClasses.add('no3d');
+    }
+  }
+  requestAnimationFrame(filmFrame);
 }
+filmFrame();
 
 async function start() {
   const fontsReady = Promise.race([
@@ -836,7 +879,7 @@ async function start() {
   const cA = new T.Color(), cB = new T.Color(), tmp = new T.Color();
   const mixHex = (a, b, f, out) => out.set(a).lerp(cB.set(b), f);
   const sunDir = new T.Vector3();
-  let t0 = performance.now(), intro = RM ? 1 : 0, introStart = performance.now(), first = true;
+  let t0 = performance.now(), intro = RM ? 1 : 0, introStart = performance.now();
   const lampDay = new T.Color(0x9aa4b1), lampNight = new T.Color(0xe8fbff);
 
   travel = target = scrollTravel();
@@ -949,7 +992,6 @@ async function start() {
     sky.position.copy(camPos);
     if (!window.__filmCover) renderer.render(scene, camera); // a clip covers the screen: let the GPU rest
     ui(t);
-    if (first) { first = false; $('#loading').classList.add('gone'); }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

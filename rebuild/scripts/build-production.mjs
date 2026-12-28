@@ -35,6 +35,12 @@ fs.cpSync(src, out, { recursive: true, filter: (f) => path.basename(f) !== 'READ
 
 const index = path.join(out, 'index.html');
 let html = fs.readFileSync(index, 'utf8');
+// Refresh the cached interaction code and styles along with the page markup.
+const assetVersion = file => createHash('sha256').update(fs.readFileSync(path.join(out, file))).digest('hex').slice(0, 10);
+const appPath = 'assets/walk/app.js';
+const app = fs.readFileSync(path.join(out, appPath), 'utf8');
+fs.writeFileSync(path.join(out, appPath), app.replace("'./enquiry.js'", `'./enquiry.js?v=${assetVersion('assets/walk/enquiry.js')}'`));
+html = html.replace(/\/(assets\/walk\/[\w.-]+\.(?:js|css))(?:\?v=\w+)?/g, (_, file) => `/${file}?v=${assetVersion(file)}`);
 if (siteKey) {
   if (!/^[\w-]+$/.test(siteKey)) { console.error('NEXT_PUBLIC_TURNSTILE_SITE_KEY has unexpected characters.'); process.exit(1); }
   html = html.replace('<meta charset="utf-8">', `<meta charset="utf-8">\n<meta name="kt-turnstile" content="${siteKey}">`);
