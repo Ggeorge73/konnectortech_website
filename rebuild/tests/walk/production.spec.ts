@@ -19,6 +19,27 @@ async function jump(page: Page, section: string) {
   await expect(page.locator('#nav [aria-current="true"]')).toHaveAttribute('data-go', section);
 }
 
+test('cold load and reload never show 3D while the current entrance is loading', async ({ page }) => {
+  for (const reload of [false, true]) {
+    let release!: () => void;
+    const hold = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/01-top*.jpg*', async route => { await hold; await route.fallback(); }, { times: 1 });
+    if (reload) await page.reload({ waitUntil: 'domcontentloaded' });
+    else await page.goto(origin, { waitUntil: 'domcontentloaded' });
+    try {
+      await expect(page.locator('#top h1')).toBeVisible();
+      await expect(page.locator('#stage')).toHaveCSS('visibility', 'hidden');
+      await expect(page.locator('#film .reel.on')).toHaveCount(0);
+    } finally { release(); }
+    await expect(page.locator('#film .reel.on[data-s=top] img')).toBeVisible();
+    await expect(page.locator('#stage')).toHaveCSS('visibility', 'hidden');
+  }
+  await page.route('**/01-top*.jpg*', route => route.abort());
+  await page.reload();
+  await expect(page.locator('html')).toHaveClass(/show-3d/);
+  await expect(page.locator('#top h1')).toBeVisible();
+});
+
 test('skip, copied URL, history, reload and contact', async ({ page, context }) => {
   await page.goto(origin);
   await page.keyboard.press('Tab');
@@ -112,9 +133,16 @@ test('signed-off delivery labels fit at the reported size and with enlarged type
   await expect(page.locator('#record li.done')).toHaveCount(5);
   for (const size of [null, '22px', '28px']) {
     if (size) await page.addStyleTag({content:'#record li strong{font-size:' + size + '!important}'});
-    expect(await page.locator('#record li strong').evaluateAll(labels => labels.every(label =>
-      label.clientWidth > 0 && label.scrollWidth <= label.clientWidth + 1 && label.scrollHeight <= label.clientHeight + 1
-    ))).toBe(true);
+    const dimensions = await page.locator('#record li strong').evaluateAll(labels => labels.map(label => ({
+      name: label.textContent, width: label.clientWidth, height: label.clientHeight,
+      contentWidth: label.scrollWidth, contentHeight: label.scrollHeight,
+    })));
+    for (const label of dimensions) {
+      const detail = JSON.stringify({ size, ...label });
+      expect(label.width, detail).toBeGreaterThan(0);
+      expect(label.contentWidth, detail).toBeLessThanOrEqual(label.width + 1);
+      expect(label.contentHeight, detail).toBeLessThanOrEqual(label.height + 1);
+    }
   }
 });
 

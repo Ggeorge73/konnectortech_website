@@ -21,15 +21,16 @@ a{color:inherit}
 .skip:focus{left:12px}
 
 /* 3D stage */
-#stage{position:fixed;inset:0;width:100%;height:100lvh;z-index:0;display:block}
+#stage{position:fixed;inset:0;width:100%;height:100lvh;z-index:0;display:block;visibility:hidden}
+.show-3d #stage{visibility:visible}
 .no3d #stage{display:none}
 .shade{position:fixed;inset:0;z-index:1;pointer-events:none;background:
   radial-gradient(120% 80% at 50% 50%,transparent 55%,rgba(4,7,12,.35) 100%)}
 
 
 /* film layer: one looping clip per section behind the cards (3D stays underneath as the fallback) */
-#film{position:fixed;inset:0;height:100lvh;z-index:0;pointer-events:none;transition:background .5s}
-.film-on #film{background:#070b14}
+#film{position:fixed;inset:0;height:100lvh;z-index:0;pointer-events:none;background:#070b14}
+.show-3d #film{background:transparent}
 .reel{position:absolute;inset:0;opacity:0;transition:opacity .5s ease-out}
 .reel.on{opacity:1}
 .reel img,.reel video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 50%}
@@ -160,9 +161,8 @@ html[data-scene=night] .ticks li::before{border-color:var(--cy)}
 #record h3 b{display:block;color:var(--fg);font:800 17px/1 var(--disp);letter-spacing:.04em}
 #record ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr .8fr 1.55fr 1.3fr 1fr;gap:6px}
 #record li{position:relative;padding:7px 8px 6px;border-radius:10px;border:1px solid var(--panel-line);font:500 11px/1.25 var(--mono);color:var(--fg2);transition:all .5s var(--ease)}
-#record li strong{display:block;font:800 14px/1.1 var(--disp);text-transform:uppercase;letter-spacing:.03em;color:var(--fg);overflow-wrap:anywhere}
-#record li em{overflow-wrap:anywhere}
-#record li em{display:block;font-style:normal}
+#record li strong{display:block;font:800 14px/1.3 var(--disp);text-transform:uppercase;letter-spacing:.03em;color:var(--fg);overflow-wrap:anywhere;padding-block:0.08em}
+#record li em{display:block;font-style:normal;overflow-wrap:anywhere}
 #record li.now{border-color:var(--cy);box-shadow:inset 0 0 0 1px var(--cy)}
 #record li.done{background:var(--cy);border-color:var(--cy);color:#00313f}
 #record li.done strong{color:#00131c}
@@ -179,16 +179,14 @@ html[data-scene=night] #record .keeps span.ok::before{color:var(--cy)}
 #way .txt{writing-mode:vertical-rl;transform:rotate(180deg);font:500 11px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:#C6D1E0;text-shadow:0 1px 8px rgba(0,0,0,.5)}
 html[data-scene=day] #way .txt{color:#26324a;text-shadow:none}
 
-#loading{position:fixed;left:18px;top:74px;z-index:15;font:500 11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:#C6D1E0;transition:opacity .6s}
-#loading.gone{opacity:0}
 
 footer{position:relative;z-index:2;display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:space-between;padding:22px clamp(16px,4vw,56px) 96px;font:400 12.5px/1.5 var(--mono);color:#C6D1E0;background:linear-gradient(transparent,rgba(3,6,12,.75))}
 footer b{font:800 16px/1 var(--disp);letter-spacing:.06em;text-transform:uppercase;color:#fff}
 
 /* no 3D fallback: scene colours per section */
 .no3d body{background:#0b0f18}
-.no3d .beat{background:linear-gradient(#1a2231,#2d3646)}
-.no3d #way,.no3d #loading{display:none}
+.no3d.show-3d .beat{background:linear-gradient(#1a2231,#2d3646)}
+.no3d #way{display:none}
 
 @media (max-width:1180px){ #way{display:none} nav.main a{padding:0 10px} nav.main a b{display:none} }
 @media (max-width:980px){

@@ -184,19 +184,25 @@ function ui(t) {
 /* ---------- 3D ---------- */
 const canvas = $('#stage');
 let renderer = null;
-try {
-  if (!window.THREE) throw new Error('three.js not loaded');
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-} catch (e) { renderer = null; }
-
-if (!renderer) {
-  document.documentElement.classList.add('no3d');
-  $('#loading').remove();
-  const loop = () => { target = scrollTravel(); travel = target; ui(travel); requestAnimationFrame(loop); };
-  loop();
-} else {
-  start();
+const rootClasses = document.documentElement.classList;
+if (!window.__film) rootClasses.add('show-3d');
+// Keep navigation and progress live without building a second entrance scene.
+// Start WebGL only if a section actually needs the fallback.
+function filmFrame() {
+  travel = target = scrollTravel();
+  ui(travel);
+  if (rootClasses.contains('show-3d') && !rootClasses.contains('no3d')) {
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+      start().catch(() => { rootClasses.add('no3d'); filmFrame(); });
+      return;
+    } catch {
+      rootClasses.add('no3d');
+    }
+  }
+  requestAnimationFrame(filmFrame);
 }
+filmFrame();
 
 async function start() {
   const fontsReady = Promise.race([
@@ -873,7 +879,7 @@ async function start() {
   const cA = new T.Color(), cB = new T.Color(), tmp = new T.Color();
   const mixHex = (a, b, f, out) => out.set(a).lerp(cB.set(b), f);
   const sunDir = new T.Vector3();
-  let t0 = performance.now(), intro = RM ? 1 : 0, introStart = performance.now(), first = true;
+  let t0 = performance.now(), intro = RM ? 1 : 0, introStart = performance.now();
   const lampDay = new T.Color(0x9aa4b1), lampNight = new T.Color(0xe8fbff);
 
   travel = target = scrollTravel();
@@ -986,7 +992,6 @@ async function start() {
     sky.position.copy(camPos);
     if (!window.__filmCover) renderer.render(scene, camera); // a clip covers the screen: let the GPU rest
     ui(t);
-    if (first) { first = false; $('#loading').classList.add('gone'); }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

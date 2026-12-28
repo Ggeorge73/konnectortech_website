@@ -101,6 +101,7 @@
   function poster(r) {
     if (r.img || !r.ok) return;
     const img = r.img = new Image();
+    if (r.i === cur) img.fetchPriority = 'high';
     img.alt = ''; img.decoding = 'async';
     img.onload = () => { if (r.img === img) { r.still = true; paint(); ext(r); } };
     img.onerror = () => { if (r.img === img) fail(r); };
@@ -115,7 +116,8 @@
     v.setAttribute('aria-hidden', 'true'); v.setAttribute('tabindex', '-1'); v.disablePictureInPicture = true;
     v.preload = 'auto'; v.poster = file(r.i, '.jpg');
     const mine = () => r.vid === v; // a dropped or swapped clip's late events must not touch the reel
-    v.addEventListener('error', () => { if (mine()) fail(r); });
+    // A missing codec should leave the current poster in place, including on first load.
+    v.addEventListener('error', () => { if (mine()) { drop(r); paint(); } });
     // iOS paints no frames for a video that has never played: start and stop it once (muted, so allowed)
     // seeking waits until that has finished, so the two never race (a stalled race leaves a blank reel)
     const primed = () => { if (r.primed || !mine()) return; r.primed = true; v.pause(); r.shown = -1; kick(); };
@@ -174,12 +176,16 @@
     reels.forEach(x => x.el.classList.toggle('on', x === r));
     const cover = !!r;
     root.classList.toggle('film-on', cover);
+    // Waiting for the first poster is not a media failure. Only reveal the
+    // alternative scene for a failed or deliberately disabled section.
+    root.classList.toggle('show-3d', !!c && !c.ok);
     window.__filmCover = cover; // the film layer is opaque while a reel shows, so the 3D can rest
   }
   function sections() {
     const i = pick();
     if (i === cur) return;
     cur = i;
+    poster(reels[cur]);
     for (const r of reels) {
       const d = r.i - cur;
       if (d >= -1 && d <= 1) poster(r);
