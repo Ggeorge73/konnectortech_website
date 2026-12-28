@@ -19,11 +19,15 @@ async function jump(page: Page, section: string) {
   await expect(page.locator('#nav [aria-current="true"]')).toHaveAttribute('data-go', section);
 }
 
-test('cold load and reload never show 3D while the current entrance is loading', async ({ page }) => {
+test('cold load and reload never show 3D while the current entrance is loading', async ({ page, request }) => {
   for (const reload of [false, true]) {
     let release!: () => void;
     const hold = new Promise<void>(resolve => { release = resolve; });
-    await page.route('**/01-top*.jpg*', async route => { await hold; await route.fallback(); }, { times: 1 });
+    await page.route('**/01-top*.jpg*', async route => {
+      const image = await request.get(new URL(route.request().url()).pathname);
+      await hold;
+      await route.fulfill({ response: image });
+    }, { times: 1 });
     if (reload) await page.reload({ waitUntil: 'domcontentloaded' });
     else await page.goto(origin, { waitUntil: 'domcontentloaded' });
     try {
