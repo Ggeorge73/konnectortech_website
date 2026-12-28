@@ -8,7 +8,7 @@ const good = { name: 'Ada Example', email: 'ada@example.org', organization: 'Exa
 const kv = () => { const m = new Map(); return { m, get: async (k) => m.get(k) ?? null, put: async (k, v) => void m.set(k, v) }; };
 const post = (body, env = {}, ip = '203.0.113.9') => onRequestPost({ request: new Request('https://x/api/contact', { method: 'POST', headers: { 'CF-Connecting-IP': ip }, body: typeof body === 'string' ? body : JSON.stringify(body) }), env });
 const stubFetch = (t, handler) => { const calls = []; const orig = globalThis.fetch; globalThis.fetch = async (url, init) => { calls.push({ url: String(url), init }); return handler(String(url), init); }; t.after(() => (globalThis.fetch = orig)); return calls; };
-const ok = () => new Response(JSON.stringify({ success: true }), { status: 200 });
+const ok = () => new Response(JSON.stringify({ success: true, ok: true }), { status: 200 });
 
 test('descriptions exclude legacy prompts, spacing and invisible characters', () => {
   for (const prefix of ['', 'Integration assessment: ', ...services.map((s,i) => 'Service 0' + (i+1) + ', ' + s + ': ')]) {
@@ -28,7 +28,7 @@ test('live host routes one structured lead to George, the visitor and CRM', asyn
   const request = new Request('https://www.konnectortech.com/api/contact', {
     method:'POST', headers:{ 'CF-Connecting-IP':'192.0.2.1' }, body:JSON.stringify(data)
   });
-  const result = await onRequestPost({ request, env:{ ENQUIRIES:store, RESEND_API_KEY:'mock', NOTIFY_TO:'stale@example.com', LEAD_WEBHOOK_URL:'https://crm.example/hook' } });
+  const result = await onRequestPost({ request, env:{ ENQUIRIES:store, RESEND_API_KEY:'mock', NOTIFY_TO:'stale@example.com', LEAD_WEBHOOK_URL:'https://crm.example/hook', LEAD_WEBHOOK_SECRET:'test-only' } });
   assert.equal(result.status, 200);
   const saved = [...store.m].filter(([key]) => key.startsWith('enquiry:'));
   assert.equal(saved.length, 1);
@@ -51,7 +51,7 @@ for (const operation of ['get','put']) {
   test('rate-limit ' + operation + ' outage stops before delivery, then permits one safe retry', async t => {
     const calls = stubFetch(t, ok);
     const store = kv();
-    const env = { ENQUIRIES:store, RESEND_API_KEY:'mock', NOTIFY_TO:'team@example.com', LEAD_WEBHOOK_URL:'https://crm.example/hook' };
+    const env = { ENQUIRIES:store, RESEND_API_KEY:'mock', NOTIFY_TO:'team@example.com', LEAD_WEBHOOK_URL:'https://crm.example/hook', LEAD_WEBHOOK_SECRET:'test-only' };
     const working = store[operation];
     store[operation] = async () => { throw new Error('offline'); };
     const response = await post(good, env);

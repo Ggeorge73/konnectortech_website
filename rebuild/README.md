@@ -22,7 +22,7 @@ It uses the same form route (`functions/api/contact.js`), KV binding and email s
   `ENQUIRIES` binding and KV health. Affected requests return 503 before delivery, with a 60-second retry.
   For `owner_notification_failed` or `owner_notification_not_configured` with `saved=true`, locate the
   `enquiry:` key by its logged UTC timestamp and check Resend before following up. Do not resubmit the form.
-  Check `lead push failed` against the CRM if the webhook is enabled.
+  Check `crm_delivery_failed` against the CRM if the webhook is enabled.
 
 - **Bot check:** the production build places `NEXT_PUBLIC_TURNSTILE_SITE_KEY` in the page, and fails without it (the
   form route refuses live enquiries without a token once `TURNSTILE_SECRET_KEY` is set). Branch previews build without it.
