@@ -1,110 +1,92 @@
-# Konnector Tech website rebuild (preview)
+# Konnector Tech website development
 
-This folder holds the **new** konnectortech.com, built from the "Website Rebuild: Creative and Build Script"
-(10 Nov 2026). It is a separate build. **Nothing outside `rebuild/` was changed, so the live site is untouched.**
-When the design is approved, this build replaces the old site (see "Going live").
+## Site Walk
 
-Think of it as a show home built next to the house people still live in: you can walk through it, but nobody
-moves until you say so.
+Cloudflare Pages builds the [Site Walk](walk/README.md) from [walk/](walk/). Run the commands below from `rebuild/` with Node.js 22. The [production script](scripts/build-production.mjs) copies the static files to `out/`, adds asset fingerprints, writes security and caching headers, and checks file sizes. Each build replaces `out/`.
 
-## Site Walk (this branch: what Cloudflare Pages now publishes)
+| Pages setting | Value |
+| --- | --- |
+| Production branch | `main` |
+| Root directory | `rebuild` |
+| Build command | `npm run build:production` |
+| Output directory | `out` |
+| Form endpoint | [`POST /api/contact`](functions/api/contact.js) |
 
-`npm run build:production` (the command Pages runs for every deployment) now publishes the **Site Walk** from `walk/`:
-a finished static site, the scroll-driven construction-site tour with a film clip per section (`walk/README.md`).
-It uses the same form route (`functions/api/contact.js`), KV binding and email settings as before.
+### Preview locally
 
-- **Verify the Site Walk** with `npm run test:unit`, then `npm run build:production` and
-  `npx playwright test -c playwright.walk.config.ts`. Set `CF_PAGES_BRANCH=qa` for a local preview without a bot key.
-  The browser suite routes submissions to the local test server. The tests below for the older story site use a separate build.
-- **Enquiries** on the apex and www domains go to george@konnectortech.com. Previews use `NOTIFY_TO`.
-  The service and the visitor's description are separate fields. Older prompts are parsed before the length check.
-- **Delivery monitoring** in Pages Functions logs: investigate `rate_limit_unavailable` by checking the
-  `ENQUIRIES` binding and KV health. Affected requests return 503 before delivery, with a 60-second retry.
-  For `owner_notification_failed` or `owner_notification_not_configured` with `saved=true`, locate the
-  `enquiry:` key by its logged UTC timestamp and check Resend before following up. Do not resubmit the form.
-  Check `crm_delivery_failed` against the CRM if the webhook is enabled.
+Use a fresh terminal with `KT_SITE` unset. Set `CF_PAGES_BRANCH` to `qa` for a preview build with indexing disabled. The build treats an unset branch as production. A local preview needs no production credentials.
 
-- **Bot check:** the production build places `NEXT_PUBLIC_TURNSTILE_SITE_KEY` in the page, and fails without it (the
-  form route refuses live enquiries without a token once `TURNSTILE_SECRET_KEY` is set). Branch previews build without it.
-- **Back to the story site:** set `KT_SITE=story` in the Pages build variables and redeploy. The story site below is
-  unchanged, and CI still checks it on every pull request.
+**PowerShell**
 
-## What is here
-
-| Part | Where | Notes |
-| --- | --- | --- |
-| Home page, seven scenes | `src/app/page.tsx` | One markup, two modes: **story** (3D, pinned, scroll-played) and **brief** (stills, normal scrolling). |
-| Brief mode | same page, `html[data-mode="brief"]` | Used without scripts, and only for reduced motion, data saver or no 3D. Every other visit opens with the story: there is no "Skip the story" and no remembered skip (owner decision, 14 Nov 2026). Tier matrix: `docs/phase-2-gate.md`. |
-| 3D story | `src/story/` | React Three Fiber + GSAP ScrollTrigger. `Story.tsx` (canvas and scene components), `director.ts` (story time → state of every part), `scrollTime.ts` (one ScrollTrigger per scene), `overlay.ts` (HUD and text reveals), `world.ts` (corridor, track, skyline), `sphere.ts` (36 plates → the mark), `sound.ts`. Loaded after first paint. |
-| Supporting pages | `src/app/*` | Services (index + 4), How we deliver, Public sector, Private sector, Proof (index + records), About, Contact, Privacy notice. |
-| Content | `content/` | Markdown for services and delivery records, `company.json` for credentials, registrations and people. |
-| Names, links, copy | `src/lib/site.ts` | Headlines, buttons, reply promise, booking link, capability statement link. |
-| Form route | `functions/api/contact.js` | Cloudflare Pages Function: rate limit, validation, bot check, lead store (KV), emails, optional lead push. |
-| Tests | `tests/` | 10 unit tests for the form route, 57 end-to-end tests (form, brief mode, device tiers, story acceptance, keyboard, axe on 13 pages and 6 story states). Firefox and WebKit run the cross-browser set in CI. |
-
-## Commands
-
-```bash
-npm install
+```powershell
+npm ci
+$env:CF_PAGES_BRANCH = "qa"
+npm run build:production
+npm run serve
 ```
 
-```bash
-npm run dev
-```
+**Bash**
 
 ```bash
-npm run build && npm run serve
+npm ci
+CF_PAGES_BRANCH=qa npm run build:production
+npm run serve
 ```
 
-- `npm run build` makes a **preview** build in `out/`: draft content is stamped, and the site is `noindex`.
-- `npm run serve` serves `out/` on http://localhost:4173 with the real form route (enquiries kept in memory).
-- `npm run verify` runs typecheck, unit tests, build, budgets and end-to-end tests.
-- `npm run stills -- --video` re-renders the scene stills, share image and the 8-second logo reveal from the live 3D scene.
-- `npm run build:production` is the **launch gate**: it fails while proof, capability statement, booking link or bot-check key are missing.
-- Add `?mode=story` or `?mode=brief` to the home page address to force a mode, `?tier=full` or `?tier=light` to force a tier, and `?sector=public` or `?sector=private` to preselect a door.
+Open [localhost on port 4173](http://localhost:4173). The [local server](scripts/serve.mjs) runs the form handler with an in-memory store and no email or CRM credentials. Use synthetic data. Stopping the server clears the store.
 
-## How to preview it online (without touching the live site)
+### Verify a change
 
-The live Pages project (`konnector-website`) serves the repository root with no build step, so a branch preview of
-this pull request shows the **old** site. The rebuild is previewed from the branch `preview-rebuild`, which holds
-only the **built** files (`out/` plus `functions/`). Pages publishes it like any branch, at
-`https://preview-rebuild.konnector-website.pages.dev`. To refresh it after a change:
+After building the preview, run these commands in `rebuild/`. Install the Playwright browsers once per environment.
 
-```bash
-PREVIEW_CONTENT=launch npm run build   # preview build (noindex, ?fps=1 readout) with exactly the launch content
+```sh
+npm run test:unit
+npx playwright install chromium firefox webkit
+npx playwright test -c playwright.walk.config.ts
 ```
 
-then replace the contents of `preview-rebuild` with `out/`, `functions/` and its README, and push that branch.
-`PREVIEW_CONTENT=launch` drops draft items, as a production build does; leave it off to see drafts stamped.
+The [Site Walk suite](tests/walk/production.spec.ts) starts its own server on port 4186. It exercises navigation, responsive layouts and the enquiry flow. The [unit tests](tests/unit/) cover the handler and signed CRM requests using test doubles. [Rebuild CI](../.github/workflows/rebuild-ci.yml) also tests the earlier Next.js site. If you run `npm run build` or `npm run verify`, rebuild the Site Walk preview before running the Walk suite again.
 
-A second Pages project pointed at `rebuild` (build `npm run build`, output `out`) would also work, but needs a change in Cloudflare.
+## Enquiries
 
-## Keeping the source off the live site before launch
+The [page](walk/index.html) and [handler](functions/api/contact.js) share [service names and description rules](walk/assets/walk/enquiry.js). Keep the service labels aligned across the page, form and tests. A visitor's own description must contain at least ten characters after removing whitespace, formatting characters and any recognized legacy prompt.
 
-Until the project's root directory is changed to `rebuild`, everything in the repository root is published, which
-would include this folder. `functions/rebuild/[[path]].js` at the repository root answers every `/rebuild/...` address
-with 404, so none of these source files can be downloaded from konnectortech.com, before or after the merge.
+| Setting | Use |
+| --- | --- |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Public site key injected during the production build. The standard production build fails if it is missing. |
+| `TURNSTILE_SECRET_KEY` | Server-side verification of Turnstile responses. Pair it with the site key for the same environment. |
+| `ENQUIRIES` | Cloudflare KV binding for rate limits and enquiry records. |
+| `RESEND_API_KEY`, `NOTIFY_FROM` | Resend credentials and sender address for notifications and visitor confirmations. |
+| `NOTIFY_TO`, `CONFIRM_REPLY_TO` | Preview recipient and reply address. On the apex and www domains the handler uses the company contact address. |
+| `LEAD_WEBHOOK_URL`, `LEAD_WEBHOOK_SECRET` | Optional signed delivery to the CRM website-enquiry endpoint. Configure both together only when the receiving environment is ready. |
 
-## Going live (only after approval)
+Keep server secrets in the hosting environment. Use separate preview and production settings. A configured preview can send real email. Use the local server for routine form checks.
 
-1. In `konnector-website` → Settings → Variables and secrets (Production), set the variables below. `ENQUIRIES` is
-   already bound for the current site; check it is still listed under Bindings.
-2. In `konnector-website` → Settings → Build: root directory `rebuild`, build command `npm run build:production`,
-   build output directory `out`. Node comes from `rebuild/.node-version` (22).
-3. Merge the pull request. Pages builds `main` with the new settings and publishes the new site on the same domain.
-   The old section links (`#services`, `#how`, `#sectors`, `#about`, `#contact`) keep working.
-4. Rolling back: Pages → Deployments → the last old-site deployment → "Rollback to this deployment", then put the
-   build settings back (root `/`, no build command).
+### Troubleshooting delivery
 
-The launch gate (`npm run build:production`) fails if the bot-check site key is missing, and, for any section switched
-back on, if its content is still draft.
+- **HTTP 503** with `rate_limit_unavailable` means the rate-limit check failed before delivery. Check the KV binding and availability. The response asks the visitor to retry after 60 seconds.
+- **Owner notification failed.** For `owner_notification_failed` or `owner_notification_not_configured` with `saved=true`, use the logged UTC timestamp to locate the `enquiry:` record and check Resend. If both storage and owner notification fail for a valid enquiry, the handler returns HTTP 502.
+- **CRM delivery failed.** If forwarding is enabled, compare `crm_delivery_failed` with the original stored enquiry and CRM receipt. The handler can retry temporary failures twice without repeating email delivery. Resubmitting the form creates a new enquiry.
 
-### Sections switched off for launch (owner decision, 14 Nov 2026)
+A successful form response does not confirm delivery of the visitor email or the optional webhook. The visitor-facing reply promise is **48 hours**.
+
+## Earlier designs
+
+The repository root contains the original static homepage. The [Next.js app](src/) is a separate seven-scene story with a brief mode. Its content, proof records and feature flags apply to that version only. Keep `KT_SITE` unset for the Site Walk.
+
+| Command or setting | Effect |
+| --- | --- |
+| `npm run dev` | Starts the Next.js development server. |
+| `npm run build` | Exports the story to `out/`. Preview builds mark drafts and disable indexing. |
+| `npm run verify` | Runs type checks, unit tests, the story build, performance budgets and story browser tests. |
+| `KT_SITE=story` | Selects the story when running `npm run build:production`. Production checks come from [prebuild.mjs](scripts/prebuild.mjs). |
+
+### Optional story sections
 
 Delivery records, the credentials strip and procurement facts, the capability statement buttons and the people
 profiles are hidden until the content exists. While a section is off, its nav and footer links, buttons, launch checks
 and pages go with it (the frontier section stands in as scene 6, and `/proof/` answers 404). To bring one back, set its
-variable to `1` in the build settings and redeploy:
+variable to `1` for the story build and supply the corresponding content.
 
 | Variable | Brings back |
 | --- | --- |
@@ -113,39 +95,6 @@ variable to `1` in the build settings and redeploy:
 | `NEXT_PUBLIC_SHOW_CAPABILITY_STATEMENT` | "Download / Request capability statement" buttons (needs `NEXT_PUBLIC_CAPABILITY_STATEMENT_URL` to download) |
 | `NEXT_PUBLIC_SHOW_PEOPLE` | "The people" on the About page |
 
-| Variable | Kind | Purpose |
-| --- | --- | --- |
-| `ENQUIRIES` | KV binding | Stores every enquiry and the rate-limit counters (same namespace the current site uses). |
-| `RESEND_API_KEY`, `NOTIFY_TO`, `NOTIFY_FROM` | server | Email to Konnector and the confirmation to the visitor. |
-| `TURNSTILE_SECRET_KEY` / `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | server / build | Invisible bot check. |
-| `LEAD_WEBHOOK_URL`, `LEAD_WEBHOOK_SECRET` | server | Set both to enable signed inbound Signal opportunities. Use the CRM HTTPS origin plus `/api/integrations/website-enquiry` and the same secret as the CRM. |
-| `NEXT_PUBLIC_BOOKING_URL` | build | Optional calendar link for "Book a 30-minute call". Not used at launch: the button opens the contact form, which asks for times. |
-| `NEXT_PUBLIC_CAPABILITY_STATEMENT_URL` | build | PDF for "Download capability statement". Until set, the button reads "Request capability statement". |
-| `NEXT_PUBLIC_PLAUSIBLE_DOMAIN` | build | Turns on privacy-friendly analytics. Events are always recorded in `window.__ktEvents`. |
-| `NEXT_PUBLIC_HERO` | build | `A` (default) or `B` hero headline, for the post-launch headline test. |
+Story content lives in [content/](content/), with copy and links in [site.ts](src/lib/site.ts). The optional settings are `NEXT_PUBLIC_BOOKING_URL`, `NEXT_PUBLIC_CAPABILITY_STATEMENT_URL`, `NEXT_PUBLIC_PLAUSIBLE_DOMAIN` and `NEXT_PUBLIC_HERO`. See [art production notes](art/README.md) and the [phase 5 review](docs/phase-5-gate.md) for the earlier visuals and test history.
 
-## What Konnector still needs to supply
-
-Nothing here is invented. Each missing item shows as a stamped **DRAFT** in preview builds and is left out of production builds.
-
-Not needed for launch (switched off, see above), wanted later:
-
-- **Proof:** at least two delivery records, one public and one private (`content/proof/*.md`).
-- **Credentials, registrations, NAICS codes, contract routes, people:** `content/company.json`.
-- **Capability statement PDF**, and optionally a **calendar booking link**.
-
-Settled:
-
-- **Frontier technology cards** (`content/frontier.json`): Koniku, QVITI and RSQ HOLO. Konnector is shown as the integrator, not the inventor. Wording checked and cleared by Gbenga on 12 Nov 2026. Text names only: no logos and no "partner" wording.
-- **Reply promise:** "48 hours" (the owner's promise since Dec 2026; it was "one business day" from 14 Nov 2026). It lives in `src/lib/site.ts`, `functions/api/contact.js` and the Site Walk form (`walk/index.html`).
-- **Privacy notice:** draft approved on 14 Nov 2026, with a line naming Cloudflare Turnstile (invisible mode) and linking its Privacy Addendum.
-- **Contact form email:** `NOTIFY_TO` and `NOTIFY_FROM` are george@konnectortech.com; Resend sends from the konnectortech.com domain.
-
-## Where this build differs from the script, and why
-
-- **Hosting:** Next.js is exported as static files so it runs on the current Cloudflare Pages setup; the form's server side is a Pages Function (the pattern the live site already uses) instead of a Next.js server route.
-- **3D art:** the corridor and the sphere's transformation are modelled and animated in Blender by script (`art/`), with plain shapes: racks, trays, shelves and a terminal as clean boxes. A 3D artist can replace the model files without code changes. If a model fails to load, a stand-in built in code takes its place. The room's surfaces carry subtle photo textures (Higgsfield, `art/src/`) baked into its light; the hum and the ring-lock tick are recordings, fetched only when sound is turned on, with the synthesised sounds as the fallback.
-- **Screen effects:** the cyan glow is a real selective bloom pass on the Full tier; the Light tier uses soft sprites instead. Film grain and darkened edges are CSS overlays on the Full tier.
-- **Lead store:** Cloudflare KV (already in use) instead of a database table. Deploy the CRM migration and endpoint first. See `docs/WEBSITE.md` in Konnector-CRM. Use separate secrets for staging and production. The CRM request can retry twice for temporary failures without sending duplicate emails. Monitor `crm_delivery_failed` and reconcile using the original ENQUIRIES record and receipt timestamp. Replaying the original event is idempotent. Resubmitting the form is a new inquiry. Remove LEAD_WEBHOOK_URL to stop forwarding.
-- **Security headers:** Next.js writes small inline scripts, so `script-src` allows `'unsafe-inline'`. The other directives match the live site.
-- **Not yet done:** Safari on a real iPhone or Mac, Firefox with 3D on a real laptop, an older phone, a session with a screen reader, real email sending, and the A/B headline split (one headline is set per build). See `docs/phase-5-gate.md`.
+For historical context, see the [original brand and site plan](https://github.com/Ggeorge73/konnectortech_website/blob/cb4173c45f3f1b3b01d82e5ea34c877353658f57/README.md) and [earlier design decisions](https://github.com/Ggeorge73/konnectortech_website/blob/cb4173c45f3f1b3b01d82e5ea34c877353658f57/rebuild/README.md). Their deployment instructions are obsolete.
